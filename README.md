@@ -73,6 +73,7 @@ Alice and Eve share deployment to GitHub Pages, testing on a few sample images a
 - **[Steganography: Hiding an image inside another](https://medium.com/data-science/steganography-hiding-an-image-inside-another-77ca66b2acb1).** Kelvin Salton do Prado, Towards Data Science, 2018. Hides a whole image in the low bits of another, which shows visually why changes to the low bits go unnoticed.
 - **[Steganography: How to Hide Text in Images Using JavaScript](https://hackernoon.com/steganography-how-to-hide-text-in-images-using-javascript).** Andrii Romasiun, HackerNoon, 2024. Implements LSB embedding in the browser with the HTML canvas, which is the approach our GitHub Pages demo uses.
 - **[Steganography Online](https://stylesuxx.github.io/steganography/).** stylesuxx, GitHub Pages, 2014. Hides and extracts a text message in a static web page with its [source code](https://github.com/stylesuxx/steganography) on GitHub, which is the same setup as our Hide and Extract tabs.
+- **[False and multi-secret steganography in digital images](https://doi.org/10.1007/s00500-015-1728-z).** Marek R. Ogiela and Katarzyna Koptyra, Soft Computing, 2015. Hides several messages in one image, including a false one, so that the real message stays secret even if a hidden message is found.
 
 ## License
 
