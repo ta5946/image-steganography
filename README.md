@@ -63,6 +63,8 @@ npx playwright install
 npm run test:e2e
 ```
 
+The browser tests can also check the live site with `BASE_URL=https://ta5946.github.io/image-steganography/ npm run test:e2e`.
+
 ## Team
 
 | Member | Role | Responsibilities |

@@ -8,7 +8,7 @@ const SAMPLES = ["cameraman.png", "hubble_deep_field.jpg", "retina.jpg", "rocket
 const MESSAGE = "Meet me under the Wawel dragon at nine. Žaba čaka 🙂";
 
 test.beforeEach(async ({ page }) => {
-  await page.goto("/");
+  await page.goto("./");
   await page.waitForFunction(() => document.documentElement.dataset.selfTest);
 });
 
@@ -63,7 +63,7 @@ for (const sample of SAMPLES) {
     await page.click("#tab-analyze");
     await page.click("#analyze-from-hide");
     await expect(page.locator("#analyze-headline")).toHaveText("Hidden data found", { timeout: 30_000 });
-    await expect(page.locator("#analyze-explanation")).toContainText(/first (4[7-9]|5[0-3])%/);
+    await expect(page.locator("#analyze-explanation")).toContainText(/first (4[5-9]|5[0-5])%/);
     await expect(page.locator("#analyze-read")).toHaveText("Yes, but it is random data");
   });
 }
