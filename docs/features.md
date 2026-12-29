@@ -19,9 +19,9 @@ The core features together show hiding, encryption, invisibility and detection, 
 - **Encryption.** The user can enter a password, which encrypts the message with the Advanced Encryption Standard (AES) before embedding.
 - **Capacity check.** The Hide tab shows how much of the image the message uses and refuses a message that does not fit.
 - **Invisibility.** The Hide tab shows the cover and the stego image side by side, with the mean squared error (MSE) and the peak signal-to-noise ratio (PSNR) between them.
-- **LSB plane view.** The Analyze tab shows the amplified LSB plane, where the hidden data becomes visible to the eye.
+- **LSB plane view.** The Analyze tab shows the amplified LSB plane, where the hidden data becomes visible to the eye, for each color channel or all three, and also the second lowest bit.
 - **Chi-square attack.** The Analyze tab plots the chi-square detection probability over growing portions of the image, the first 1%, the first 2% and so on, next to a low curve for the clean cover when the image comes from the Hide tab, with a verdict line that reads the plot for the audience.
-- **Can Eve read it?** The Analyze tab also tries a plain extraction. Eve reads an unencrypted message straight out, while an encrypted one shows as unreadable, which shows what the encryption adds.
+- **Can Eve read it?** The Analyze tab also tries an extraction without a password. Eve reads an unencrypted message straight out, while an encrypted one shows as unreadable, which shows what the encryption adds.
 - **Fill buttons.** Three buttons in the Hide tab fill 25%, 50% or 100% of the capacity with random looking data, so the chi-square curve shows clearly. The attack needs random looking data, because plain text gives a much weaker signal.
 - **Demo images.** The page comes with a few bundled test images, so the demo works without the user's own pictures.
 - **Browser check.** A self test at startup checks that the browser keeps pixel values unchanged. Some browsers add noise to images on purpose, which would destroy the hidden bits, so a warning bar then asks the user to open the page in Chrome.
@@ -30,11 +30,11 @@ The core features together show hiding, encryption, invisibility and detection, 
 
 ## Optional
 
-We add these features if time allows, in no particular order:
+We add these features if time allows, in no particular order. Randomized embedding, LSB matching, the decoy version of multiple messages, RS analysis and SSIM are built, while image in image and design polish are still open.
 
 - **Randomized embedding.** The password chooses where in the image the message goes, which hides it from the chi-square attack.
 - **LSB matching.** We change a value by ±1 instead of replacing its last bit, which also defeats the chi-square attack.
-- **Multiple messages.** We build one of two versions. The preferred one is the false steganography of Ogiela and Koptyra, where a decoy message sits in the LSBs and the real, encrypted message sits in the second lowest bit of red or blue, at pixels chosen by the password. Eve's attack then finds the decoy, while the real message stays hidden. The alternative is plain multiple messages, each with its own password.
+- **Multiple messages.** We built the false steganography of Ogiela and Koptyra, the preferred of two versions, where a decoy message sits in the LSBs and the real, encrypted message sits in the second lowest bit of red or blue, at pixels chosen by the password. Eve's attack then finds the decoy, while the real message stays hidden. The alternative was plain multiple messages, each with its own password.
 - **Image in image.** We hide a whole image inside another, as in the *Hiding an image inside another* reference.
 - **RS analysis.** A stronger attack that also detects randomized embedding.
 - **SSIM.** The structural similarity index as a second invisibility measure next to the PSNR.

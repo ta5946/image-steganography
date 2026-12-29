@@ -4,7 +4,7 @@ A small web demo of **image steganography**, the practice of hiding a message in
 
 The demo hides a short, optionally encrypted message in an image, extracts it again, shows that the change is invisible to the human eye, and then detects it with a statistical attack.
 
-**Status:** the core demo works and runs at [ta5946.github.io/image-steganography](https://ta5946.github.io/image-steganography/), and we are adding the optional features.
+**Status:** the demo runs at [ta5946.github.io/image-steganography](https://ta5946.github.io/image-steganography/) with all core features and five optional ones: randomized embedding, LSB matching, the false steganography of Ogiela and Koptyra, RS analysis and SSIM.
 
 ## How it works
 
@@ -32,13 +32,13 @@ The demo is a static web page hosted on GitHub Pages. GitHub Pages serves only s
 
 | Tab | You give it | You get back |
 |---|---|---|
-| **Hide** | A PNG or JPEG image, a message and an optional password | The stego image to download, side by side with the original, with MSE and PSNR |
+| **Hide** | A PNG or JPEG image, a message and an optional password | The stego image to download, side by side with the original, with MSE, PSNR and SSIM |
 | **Extract** | A stego image and the password, if one was used | The hidden message |
-| **Analyze** | The stego image from the Hide tab, or an uploaded image | The LSB plane view, the chi-square detection plot and a verdict |
+| **Analyze** | The stego image from the Hide tab, or an uploaded image | The LSB plane view, the chi-square detection plot, RS analysis and a verdict |
 
 ## Scope
 
-The first version covers the core features, which together show hiding, encryption, invisibility and detection. Optional features, such as randomized embedding, LSB matching and the false steganography of Ogiela and Koptyra, follow if time allows. The full list of core, optional and out of scope features is in the [feature specification](docs/features.md).
+The first version covers the core features, which together show hiding, encryption, invisibility and detection. Optional features, such as randomized embedding, LSB matching and the false steganography of Ogiela and Koptyra, come on top, and most of them are built. The full list of core, optional and out of scope features is in the [feature specification](docs/features.md).
 
 ## Docs
 
