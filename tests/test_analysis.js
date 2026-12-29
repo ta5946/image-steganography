@@ -112,5 +112,5 @@ test("the verdict forgives a single clean step inside the run", () => {
   const curve = [{ portion: 0.25, probability: 1 }];
   const windows = [0.99, 0.1, 0.95, 0.01, 0.0].map((probability, i) => ({ portion: (i + 1) / 5, probability }));
   assert.deepEqual(verdict(curve, windows), { suspicious: true, endPortion: 0.6 });
-  assert.deepEqual(verdict([{ portion: 1, probability: 0.3 }], windows), { suspicious: false, endPortion: 0 });
+  assert.deepEqual(verdict([{ portion: 1, probability: 0.1 }], windows), { suspicious: false, endPortion: 0 });
 });

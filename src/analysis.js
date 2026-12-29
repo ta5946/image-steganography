@@ -156,9 +156,9 @@ export function chiSquareWindows(pixels, steps = 100) {
 }
 
 /** Mean probability of the first steps of the growing curve above which the image is suspicious. */
-export const SUSPICIOUS = 0.5;
+export const SUSPICIOUS = 0.2;
 /** Number of first steps of the growing curve that decide whether the image is suspicious. */
-export const EARLY_STEPS = 5;
+export const EARLY_STEPS = 10;
 /** Probability below which a single step counts as clean. */
 export const CLEAN = 0.2;
 

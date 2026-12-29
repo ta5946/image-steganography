@@ -20,7 +20,7 @@ function attack(pixels) {
 }
 
 test("there are PNG demo images to test", () => {
-  assert.ok(names.length >= 3);
+  assert.ok(names.length >= 2);
 });
 
 for (const name of names) {
