@@ -10,5 +10,8 @@
   "scripts": {
     "test": "node --test \"tests/test_*.js\"",
     "test:e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1"
   }
 }

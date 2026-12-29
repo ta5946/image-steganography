@@ -1,0 +1,95 @@
+/**
+ * End-to-end tests of the three tabs in a real browser, on every demo image.
+ */
+
+import { test, expect } from "@playwright/test";
+
+const SAMPLES = ["cameraman.png", "hubble_deep_field.jpg", "retina.jpg", "rocket.jpg", "rocket_round.png"];
+const MESSAGE = "Meet me under the Wawel dragon at nine. Žaba čaka 🙂";
+
+test.beforeEach(async ({ page }) => {
+  await page.goto("/");
+  await page.waitForFunction(() => document.documentElement.dataset.selfTest);
+});
+
+test("the browser keeps pixel values unchanged", async ({ page }) => {
+  await expect(page.locator("html")).toHaveAttribute("data-self-test", "passed");
+  await expect(page.locator("#warning")).toBeHidden();
+});
+
+/** Hides the message with an optional password and waits for the result. */
+async function hideMessage(page, sample, password = "") {
+  await page.selectOption("#hide-sample", sample);
+  await expect(page.locator("#hide-image-info")).toContainText(sample);
+  await page.fill("#hide-message", MESSAGE);
+  await page.fill("#hide-password", password);
+  await page.click("#hide-button");
+  await expect(page.locator("#hide-status")).toContainText("Hidden", { timeout: 30_000 });
+}
+
+/** Extracts with a password in the Extract tab and returns the badge text. */
+async function extractWith(page, password) {
+  await page.fill("#extract-password", password);
+  await page.click("#extract-button");
+  await expect(page.locator("#extract-badge")).not.toHaveText("Working", { timeout: 30_000 });
+  return page.locator("#extract-badge").textContent();
+}
+
+for (const sample of SAMPLES) {
+  test(`round trip through the stego PNG on ${sample}`, async ({ page }) => {
+    await hideMessage(page, sample, "dragon");
+    await expect(page.locator("#hide-psnr")).toHaveText(/dB/);
+    await page.click("#tab-extract");
+    await page.click("#extract-from-hide");
+    expect(await extractWith(page, "")).toBe("Locked");
+    expect(await extractWith(page, "wawel")).toBe("Wrong password");
+    expect(await extractWith(page, "dragon")).toBe("Found · decrypted");
+    await expect(page.locator("#extract-message")).toHaveText(MESSAGE);
+  });
+
+  test(`Eve gives no false alarm on the clean ${sample}`, async ({ page }) => {
+    await page.click("#tab-analyze");
+    await page.setInputFiles("#analyze-file", `assets/images/${sample}`);
+    await expect(page.locator("#analyze-headline")).toHaveText("No sign of hidden data", { timeout: 30_000 });
+    await expect(page.locator("#analyze-read")).toHaveText("No readable header");
+  });
+
+  test(`Eve finds half the capacity of random data in ${sample} and where it ends`, async ({ page }) => {
+    await page.selectOption("#hide-sample", sample);
+    await page.click("[data-fill='0.5']");
+    await page.click("#hide-button");
+    await expect(page.locator("#hide-status")).toContainText("Hidden", { timeout: 30_000 });
+    await page.click("#tab-analyze");
+    await page.click("#analyze-from-hide");
+    await expect(page.locator("#analyze-headline")).toHaveText("Hidden data found", { timeout: 30_000 });
+    await expect(page.locator("#analyze-explanation")).toContainText(/first (4[7-9]|5[0-3])%/);
+    await expect(page.locator("#analyze-read")).toHaveText("Yes, but it is random data");
+  });
+}
+
+test("Eve reads an unencrypted message and not an encrypted one", async ({ page }) => {
+  await hideMessage(page, "cameraman.png");
+  await page.click("#tab-analyze");
+  await page.click("#analyze-from-hide");
+  await expect(page.locator("#analyze-read")).toContainText("Yes: “Meet me", { timeout: 30_000 });
+  await page.click("#tab-hide");
+  await page.fill("#hide-password", "dragon");
+  await page.click("#hide-button");
+  await expect(page.locator("#hide-status")).toContainText("encrypted", { timeout: 30_000 });
+  await page.click("#tab-analyze");
+  await page.click("#analyze-from-hide");
+  await expect(page.locator("#analyze-read")).toHaveText("No, encrypted", { timeout: 30_000 });
+});
+
+test("a message that is too long cannot be hidden", async ({ page }) => {
+  await page.selectOption("#hide-sample", "rocket.jpg");
+  await expect(page.locator("#hide-image-info")).toContainText("rocket.jpg");
+  await page.fill("#hide-message", "x".repeat(150_000));
+  await expect(page.locator("#hide-capacity")).toContainText("Too long");
+  await expect(page.locator("#hide-button")).toBeDisabled();
+});
+
+test("transparent pixels of the round rocket are skipped", async ({ page }) => {
+  await page.selectOption("#hide-sample", "rocket_round.png");
+  await expect(page.locator("#hide-image-info")).toContainText("transparent pixels skipped");
+});
