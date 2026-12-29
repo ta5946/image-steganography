@@ -44,7 +44,7 @@ The first version covers the core features, which together show hiding, encrypti
 
 - **[Feature specification](docs/features.md).** What the demo does: the core, optional and out of scope features.
 - **[Technical specification](docs/technical.md).** How we build it: the embedding, header, encryption, attacks, repository layout and supported browsers.
-- **[Style specification](docs/style.md).** How it looks: the screen layouts in [docs/layouts](docs/layouts) and the theme.
+- **[Style specification](docs/style.md).** How it looks: the screen layouts in [docs/layouts](docs/layouts), the theme and its backup.
 
 ## Team
 

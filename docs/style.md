@@ -26,7 +26,7 @@ We use one light theme, inspired by the muted look of Yeezy clothing and stores:
 
 The muted text is darker than in the theme image, so the small labels stay readable on a projector. The text uses Helvetica Neue with Arial as the fallback where it is missing, and numbers such as the PSNR use the monospaced IBM Plex Mono.
 
-If this theme does not work out, we switch to a backup in the style of Vercel's dashboard, with a white background, black text, thin gray borders and the Geist fonts. We build the backup only if we need it, together with a dark mode toggle.
+If this theme does not work out, we switch to a backup in the style of Vercel's dashboard, with a white background, black text, thin gray borders, black buttons and the Geist fonts, as the [backup theme image](layouts/backup_theme.png) shows. We build the backup only if we need it, together with a dark mode toggle, which suits its plain black and white look.
 
 ## Design rule
 
