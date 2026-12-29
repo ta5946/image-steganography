@@ -1,0 +1,95 @@
+# Technical specification
+
+This document describes how we build the demo described in the [feature specification](features.md).
+
+## Embedding
+
+We embed the message with least significant bit (LSB) replacement, the simplest spatial method, which all our references describe:
+
+- **Bits.** We use one bit in each of the red, green and blue values and leave the alpha value untouched, which gives 3 bits per pixel.
+- **Pixels.** We use only fully opaque pixels, because the browser canvas rounds the color values of transparent pixels.
+- **Order.** We visit the pixels row by row from the top left and write the most significant bit of each byte first.
+- **Changed bits only.** We change only the bits that carry the message and leave the rest of the image identical, rather than clearing every LSB first, as the *Steganography Online* demo does.
+- **Text.** We encode the message as UTF-8, so letters such as *č* and *ą* survive, and show the decoded message as plain text, never as HTML.
+- **Output.** The stego image is always a PNG.
+
+The message starts with a **header** of about 8 bytes, which tells the Extract tab what follows:
+
+| Field | Purpose |
+|---|---|
+| Signature | A few fixed bytes that mark an image made by our demo |
+| Version | The format version, so the format can change later |
+| Flags | Whether the message is encrypted, and whether it is text or an image |
+| Length | The length of the message in bytes |
+
+With the flags, the Extract tab can tell *no hidden message*, *wrong password* and *this message needs a password* apart. A missing signature, a length of 0 or a length above the capacity all mean that there is no message. We store no file name, timestamp or checksum, because the encryption already detects a wrong password.
+
+In normal mode the header sits in the first pixels in plain view, so Eve can spot the signature. This follows Kerckhoffs's principle: the format is public and only the password is secret. In randomized mode the password scatters the header together with the message, as in the key based permutation of Ogiela and Koptyra.
+
+## Encryption
+
+We encrypt with the Advanced Encryption Standard (AES) in Galois/Counter Mode (AES-GCM) through the Web Crypto API, which every modern browser includes:
+
+- **Key.** We derive the key from the password with PBKDF2-HMAC-SHA-256 and 600,000 iterations. The iteration count is a parameter, so the tests can use fewer and stay fast.
+- **Layout.** A random 16 byte salt and a 12 byte initialization vector come before the ciphertext, and the authentication tag adds 16 bytes, so encryption adds 44 bytes in total.
+- **Wrong password.** A wrong password fails the authentication tag, which gives a clean *wrong password* result rather than garbled text.
+
+The capacity check counts only the opaque pixels and includes the header and the encryption overhead, and it counts the message in UTF-8 bytes while the user types, where an emoji takes 4 bytes.
+
+## Images
+
+- **Loading.** We load images so that the browser does not change any pixel value, without premultiplied alpha and without color profile conversion.
+- **Self test.** At startup we write a known pattern to a canvas and read it back. If the pixels change, as in recent Safari versions, which add noise to canvas data, or in Firefox private windows, the page shows a warning bar that asks the user to open it in Chrome.
+- **Resizing.** We shrink only the cover image, once, to at most 1,920 px on the long side, and say so, for example *resized from 4,032 × 3,024 to 1,920 × 1,440*. The MSE and PSNR then compare the stego image with the resized cover. We never resize a stego image, because that would destroy the message.
+- **Optional PNG codec.** A small PNG reader and writer of our own would let us handle stego images without the canvas at all.
+
+## Measures and attacks
+
+- **MSE and PSNR.** We compute the mean squared error (MSE) over the red, green and blue values and the peak signal-to-noise ratio (PSNR) with a maximum value of 255. Identical images give an MSE of 0, which we show as a PSNR of ∞.
+- **Chi-square attack.** We follow Westfeld and Pfitzmann: one histogram pooled over the red, green and blue values, the pairs of values 2k and 2k + 1, and pairs with very small expected counts left out. We test growing portions of the image in steps of 1%, in scan order, because Eve cannot know the embedding order. We implement the chi-square probability ourselves and test it against values from SciPy.
+- **Verdict.** The verdict line reads the curve with fixed thresholds, which we check on all clean demo images, so they give no false alarms. Randomized embedding gives a curve without a drop, and the verdict says so.
+- **Plots.** We draw the plots as SVG, which stays sharp on a projector.
+
+For the optional features:
+
+- **Randomized embedding.** A seeded random generator shuffles the bit positions. The seed comes from the password with a fixed salt of the app, separate from the AES key, which uses the random salt inside the message. Randomized mode always encrypts.
+- **Multiple messages.** In the false steganography version, the real message uses the second lowest bit of red or blue at positions chosen by the password, rather than by a hash of the decoy as in the paper, so finding the decoy does not reveal the real message.
+- **Image in image.** We follow the method of the *Hiding an image inside another* reference, which puts the top bits of the hidden image into the low bits of the cover, and store the width and height of the hidden image.
+
+## Repository
+
+The repository stays simple, with standard folders and nothing extra. Its layout combines web and Python conventions, because we both work mostly in Python:
+
+```
+index.html            entry page, at the top because GitHub Pages needs it there
+src/                  all code
+  main.js             tab switching and passing images between tabs
+  image_io.js         loading, resizing and saving images
+  stego.js            hiding and extraction
+  crypto.js           AES encryption
+  analysis.js         MSE, PSNR, LSB plane and chi-square attack
+  style.css           theme
+  tabs/               hide.js, extract.js and analyze.js
+assets/images/        demo images
+docs/                 specifications and layouts
+tests/                test_stego.js, test_crypto.js and test_analysis.js
+tests/e2e/            browser tests
+package.json          test commands
+```
+
+- **Plain JavaScript.** We use JavaScript modules without a framework or a build step, so GitHub Pages serves the files as they are.
+- **Pure modules.** The modules `stego.js`, `crypto.js` and `analysis.js` work only on pixel arrays, without the canvas or the page, so Node can test them. Only `image_io.js` and the tabs touch the page.
+- **Naming.** File names use snake_case, each module has one job and each function has a short doc comment.
+- **Unit tests.** We use the test runner built into Node 22 or newer, with `"test": "node --test \"tests/*.js\""` and `"type": "module"` in `package.json`. The tests cover every module, not only the round trip.
+- **Browser tests.** Playwright, our only development dependency, runs a full round trip in Chromium, Firefox and WebKit.
+- **Local server.** Modules do not load from a file opened directly, so we run the page with `python -m http.server`.
+
+## Browsers and screens
+
+- **Desktop.** We focus on Chrome. Firefox should also work, without special effort.
+- **Phones.** After the core works, we support phones, Android and iOS where possible, with Chrome as the recommended browser. Every iOS browser uses the Safari engine, which adds noise to canvas data, so iOS needs extra care.
+- **Screen sizes.** The layout adapts to different screen sizes, which we check in the device mode of the Chrome developer tools.
+
+## Still open
+
+- **Demo images.** We will choose 5 to 10 standard test images that industry and research use, with licenses that allow them on GitHub.
