@@ -1,0 +1,147 @@
+/**
+ * Analyze tab: Eve looks at the LSB plane, runs the chi-square attack and
+ * tries to read a message without any password.
+ */
+
+import { loadImage, drawPixels, formatBytes } from "../image_io.js";
+import { lsbPlane, chiSquareCurve, chiSquareWindows, verdict } from "../analysis.js";
+import { extract, capacityBytes, TYPE_RANDOM } from "../stego.js";
+import { formatNumber } from "./common.js";
+
+const SVG = "http://www.w3.org/2000/svg";
+
+/** Makes an SVG element with attributes. */
+function svg(tag, attributes = {}, text = "") {
+  const element = document.createElementNS(SVG, tag);
+  for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, value);
+  if (text) element.textContent = text;
+  return element;
+}
+
+/**
+ * Draws the chi-square curve of the image, and of the clean cover if known,
+ * with a dashed line where the verdict sees the end of the hidden data.
+ */
+function drawPlot(container, curve, coverCurve, endPortion) {
+  const width = 600;
+  const height = 250;
+  const left = 36;
+  const right = 12;
+  const top = 12;
+  const bottom = 30;
+  const x = (portion) => left + portion * (width - left - right);
+  const y = (probability) => top + (1 - probability) * (height - top - bottom);
+  const plot = svg("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": "Chi-square probability over growing portions of the image" });
+
+  for (const level of [0, 0.5, 1]) {
+    plot.append(svg("line", { x1: left, x2: width - right, y1: y(level), y2: y(level), stroke: "#b9af9f", "stroke-width": 1 }));
+    plot.append(svg("text", { x: 0, y: y(level) + 4 }, level.toFixed(1)));
+  }
+  for (const portion of [0, 0.5, 1]) {
+    plot.append(svg("text", { x: x(portion) - (portion === 1 ? 32 : portion ? 14 : 0), y: height - 8 }, `${portion * 100}%`));
+  }
+  const line = (points, attributes) => svg("polyline", {
+    points: [{ portion: 0, probability: points[0].probability }, ...points]
+      .map((point) => `${x(point.portion).toFixed(1)},${y(point.probability).toFixed(1)}`).join(" "),
+    fill: "none", "stroke-linejoin": "round", ...attributes,
+  });
+  if (coverCurve) plot.append(line(coverCurve, { stroke: "#7c7f6a", "stroke-width": 2, "stroke-dasharray": "5 4" }));
+  if (endPortion) {
+    plot.append(svg("line", { x1: x(endPortion), x2: x(endPortion), y1: top, y2: height - bottom, stroke: "#8e3b2a", "stroke-dasharray": "3 3" }));
+  }
+  plot.append(line(curve, { stroke: "#26231f", "stroke-width": 2.5 }));
+  container.replaceChildren(plot);
+}
+
+/** Shows the last bit of one channel as black and white, or of all three in color. */
+function channelPlane(plane, channel) {
+  if (channel === "all") return plane;
+  const out = new Uint8ClampedArray(plane.length);
+  for (let i = 0; i < plane.length; i += 4) {
+    out[i] = out[i + 1] = out[i + 2] = plane[i + Number(channel)];
+    out[i + 3] = 255;
+  }
+  return out;
+}
+
+/** Sets up the Analyze tab. */
+export function initAnalyze(app) {
+  const $ = (id) => document.getElementById(id);
+  let plane = null;
+  let size = null;
+  let channel = "all";
+
+  /** Draws the LSB plane for the chosen channel. */
+  function drawPlane() {
+    if (plane) drawPixels($("analyze-lsb"), channelPlane(plane, channel), size.width, size.height);
+  }
+
+  /** Runs every attack on an image and shows the results. */
+  async function analyze(image, name, coverPixels = null) {
+    const { pixels, width, height } = image;
+    size = { width, height };
+    drawPixels($("analyze-image"), pixels, width, height);
+    $("analyze-image-info").textContent = `${name}, ${formatNumber(width)} × ${formatNumber(height)} px`;
+    $("analyze-headline").textContent = "Analyzing…";
+
+    plane = lsbPlane(pixels);
+    drawPlane();
+
+    const curve = chiSquareCurve(pixels);
+    const result = verdict(curve, chiSquareWindows(pixels));
+    const coverCurve = coverPixels ? chiSquareCurve(coverPixels) : null;
+    drawPlot($("analyze-plot"), curve, coverCurve, result.suspicious ? result.endPortion : 0);
+    $("analyze-legend").textContent = coverCurve
+      ? "Solid line: this image. Dashed line: the clean cover from the Hide tab."
+      : "Probability that the pairs of values look like embedded data, for the first 1%, 2% and so on of the image.";
+
+    const percent = Math.round(result.endPortion * 100);
+    if (result.suspicious) {
+      $("analyze-headline").textContent = "Hidden data found";
+      $("analyze-explanation").textContent = percent >= 100
+        ? "The probability stays high across the whole image, so hidden data fills all of it."
+        : `The probability stays high in the first ${percent}% of the image, then it drops: the hidden data ends there.`;
+      $("analyze-size").textContent = `about ${formatBytes(Math.round(result.endPortion * capacityBytes(pixels)))}`;
+      app.setEveStatus("found data");
+    } else {
+      $("analyze-headline").textContent = "No sign of hidden data";
+      $("analyze-explanation").textContent = "The pairs of values look natural. A short message, randomized embedding or LSB matching can still hide here, because this attack only catches long messages written in scan order.";
+      $("analyze-size").textContent = "–";
+      app.setEveStatus("sees nothing");
+    }
+
+    const read = await extract(pixels);
+    if (read.status === "message" && read.type === TYPE_RANDOM) {
+      $("analyze-read").textContent = "Yes, but it is random data";
+    } else if (read.status === "message") {
+      $("analyze-read").textContent = read.text ? `Yes: “${read.text.slice(0, 40)}${read.text.length > 40 ? "…" : ""}”` : "Yes";
+    } else if (read.status === "needs_password") {
+      $("analyze-read").textContent = "No, encrypted";
+    } else {
+      $("analyze-read").textContent = "No readable header";
+    }
+  }
+
+  $("analyze-file").addEventListener("change", async (event) => {
+    const file = event.target.files[0];
+    event.target.value = "";
+    if (!file) return;
+    try {
+      await analyze(await loadImage(file), file.name);
+    } catch {
+      $("analyze-image-info").textContent = "This file could not be read as an image.";
+    }
+  });
+  $("analyze-from-hide").addEventListener("click", async () => {
+    const image = await loadImage(app.stego.blob);
+    await analyze(image, "stego.png from Hide", app.stego.coverPixels);
+  });
+  app.events.addEventListener("stego", () => { $("analyze-from-hide").disabled = false; });
+  for (const button of document.querySelectorAll("[data-channel]")) {
+    button.addEventListener("click", () => {
+      channel = button.dataset.channel;
+      for (const other of document.querySelectorAll("[data-channel]")) other.setAttribute("aria-pressed", String(other === button));
+      drawPlane();
+    });
+  }
+}

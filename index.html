@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Image steganography</title>
+  <meta name="description" content="Hide a message in a picture, then try to catch it. A web demo of LSB steganography and the chi-square attack.">
+  <link rel="icon" href="data:,">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&display=swap">
+  <link rel="stylesheet" href="src/style.css">
+  <script type="module" src="src/main.js"></script>
+</head>
+<body>
+  <div class="warning" id="warning" hidden>
+    This browser changes image pixels, which destroys hidden messages. Please open the page in Chrome, in a normal window.
+  </div>
+
+  <header class="site-header">
+    <div>
+      <h1>Image steganography</h1>
+      <p>Hide a message in a picture, then try to catch it.</p>
+    </div>
+    <nav>
+      <a href="https://github.com/ta5946/image-steganography#how-it-works">How it works</a>
+      <a href="https://github.com/ta5946/image-steganography#references">References</a>
+      <a href="https://github.com/ta5946/image-steganography">GitHub</a>
+    </nav>
+  </header>
+
+  <section class="channel" aria-label="Who does what">
+    <div class="channel-line"></div>
+    <div class="channel-tap"></div>
+    <button class="node node-alice" data-go="hide"><span class="avatar">A</span><span><b>Alice</b><small>hides</small></span></button>
+    <div class="chip" id="channel-file">no image yet</div>
+    <button class="node node-eve" data-go="analyze"><span class="avatar">E</span><span><b>Eve</b><small id="channel-eve">watches</small></span></button>
+    <button class="node node-bob" data-go="extract"><span class="avatar">B</span><span><b>Bob</b><small>extracts</small></span></button>
+  </section>
+
+  <nav class="tabs" role="tablist">
+    <button role="tab" id="tab-hide" data-tab="hide" aria-selected="true">Hide · Alice</button>
+    <button role="tab" id="tab-extract" data-tab="extract" aria-selected="false">Extract · Bob</button>
+    <button role="tab" id="tab-analyze" data-tab="analyze" aria-selected="false">Analyze · Eve</button>
+  </nav>
+
+  <main>
+    <!-- Hide: Alice hides a message in four steps -->
+    <section class="panel-group" id="panel-hide" role="tabpanel" aria-labelledby="tab-hide">
+      <div class="steps">
+        <div class="card step" id="step-image">
+          <span class="label">Step 1</span>
+          <h2>Choose image</h2>
+          <label class="drop" id="hide-drop">
+            <input type="file" accept="image/png,image/jpeg" hidden>
+            <span class="drop-text">Drop a PNG or JPEG, or click</span>
+          </label>
+          <select id="hide-sample" aria-label="Sample image"><option value="">Or pick a sample image</option></select>
+          <p class="note" id="hide-image-info"></p>
+        </div>
+
+        <div class="card step" id="step-message">
+          <span class="label">Step 2</span>
+          <h2>Write message</h2>
+          <textarea id="hide-message" rows="3" placeholder="The cake is a lie."></textarea>
+          <div class="filler">
+            <span class="note">Or fill with random data</span>
+            <button class="small" data-fill="0.25">25%</button>
+            <button class="small" data-fill="0.5">50%</button>
+            <button class="small" data-fill="1">100%</button>
+          </div>
+        </div>
+
+        <div class="card step" id="step-password">
+          <span class="label">Step 3</span>
+          <h2>Password, optional</h2>
+          <input type="password" id="hide-password" autocomplete="new-password" placeholder="No password">
+          <p class="note">Encrypts the message with AES first.</p>
+          <div class="options" id="hide-options"></div>
+        </div>
+
+        <div class="card step" id="step-hide">
+          <span class="label">Step 4</span>
+          <h2>Hide it</h2>
+          <p class="note" id="hide-capacity">Choose an image first.</p>
+          <button class="primary" id="hide-button" disabled>Hide message</button>
+          <p class="status" id="hide-status" role="status"></p>
+        </div>
+      </div>
+
+      <div class="card result">
+        <figure>
+          <canvas id="hide-original" class="preview"></canvas>
+          <figcaption>Before</figcaption>
+        </figure>
+        <figure>
+          <canvas id="hide-stego" class="preview"></canvas>
+          <figcaption>After</figcaption>
+        </figure>
+        <div class="metrics">
+          <h2>Can you tell?</h2>
+          <div class="metric"><span class="label">MSE</span><span class="value" id="hide-mse">–</span></div>
+          <div class="metric"><span class="label">PSNR</span><span class="value" id="hide-psnr">–</span></div>
+          <p class="note">A PSNR above 40 dB is commonly considered invisible to the eye.</p>
+          <div class="spacer"></div>
+          <button id="hide-download" disabled>Download stego PNG</button>
+          <p class="note">Send it as a file or document, not as a photo, because messaging apps recompress photos and destroy the message.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Extract: Bob reads the message back -->
+    <section class="panel-group two-columns" id="panel-extract" role="tabpanel" aria-labelledby="tab-extract" hidden>
+      <div class="card">
+        <h2>Received image</h2>
+        <label class="drop drop-large" id="extract-drop">
+          <input type="file" accept="image/png" hidden>
+          <canvas class="drop-preview" hidden></canvas>
+          <span class="drop-text">Drop the stego PNG here, or click</span>
+        </label>
+        <div class="row">
+          <button class="small" id="extract-from-hide" disabled>Use image from Hide</button>
+          <span class="note" id="extract-image-info"></span>
+        </div>
+        <label class="label" for="extract-password">Password, if one was used</label>
+        <input type="password" id="extract-password" autocomplete="off" placeholder="No password">
+        <button class="primary" id="extract-button" disabled>Extract message</button>
+      </div>
+
+      <div class="card">
+        <div class="row between">
+          <h2>Hidden message</h2>
+          <span class="badge" id="extract-badge" hidden></span>
+        </div>
+        <div class="message" id="extract-message" aria-live="polite">
+          <span class="note">The hidden message appears here.</span>
+        </div>
+        <button class="small" id="extract-copy" disabled>Copy text</button>
+      </div>
+    </section>
+
+    <!-- Analyze: Eve attacks the image -->
+    <section class="panel-group dashboard" id="panel-analyze" role="tabpanel" aria-labelledby="tab-analyze" hidden>
+      <div class="card">
+        <div class="row between">
+          <h2>1. Suspicious image</h2>
+          <div class="row">
+            <button class="small" id="analyze-from-hide" disabled>Use image from Hide</button>
+            <label class="button small">Choose image<input type="file" id="analyze-file" accept="image/png,image/jpeg" hidden></label>
+          </div>
+        </div>
+        <canvas id="analyze-image" class="preview wide"></canvas>
+        <p class="note" id="analyze-image-info">Choose an image to attack.</p>
+      </div>
+
+      <div class="card">
+        <div class="row between">
+          <h2>2. LSB plane</h2>
+          <div class="segmented" id="analyze-channel" role="group" aria-label="Channel">
+            <button data-channel="0">R</button><button data-channel="1">G</button><button data-channel="2">B</button><button data-channel="all" aria-pressed="true">All</button>
+          </div>
+        </div>
+        <canvas id="analyze-lsb" class="preview wide pixelated"></canvas>
+        <p class="note">Shapes stay visible in a natural image. Hidden data turns them into uniform noise.</p>
+      </div>
+
+      <div class="card">
+        <h2>3. Chi-square over growing portions</h2>
+        <div id="analyze-plot" class="plot"></div>
+        <p class="note" id="analyze-legend"></p>
+      </div>
+
+      <div class="card verdict">
+        <h2>4. Eve's verdict</h2>
+        <p class="headline" id="analyze-headline">Waiting for an image</p>
+        <p id="analyze-explanation" class="note"></p>
+        <div class="spacer"></div>
+        <div class="facts">
+          <div class="fact"><span class="label">Estimated size</span><span class="value" id="analyze-size">–</span></div>
+          <div class="fact"><span class="label">Can Eve read it?</span><span class="value" id="analyze-read">–</span></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <span>Cryptography and Security, AGH Kraków, 2026/27</span>
+    <span>All processing happens in your browser. No image leaves your computer.</span>
+  </footer>
+</body>
+</html>
