@@ -1,0 +1,182 @@
+/**
+ * Measures and attacks: MSE, PSNR, the LSB plane and the chi-square attack of
+ * Westfeld and Pfitzmann. All functions work on RGBA pixel arrays.
+ */
+
+import { opaqueSlots } from "./stego.js";
+
+/** Mean squared error over the red, green and blue values of two images of equal size. */
+export function mse(a, b) {
+  if (a.length !== b.length) throw new Error("Images differ in size");
+  let sum = 0;
+  let count = 0;
+  for (let i = 0; i < a.length; i += 4) {
+    for (let c = 0; c < 3; c++) {
+      const d = a[i + c] - b[i + c];
+      sum += d * d;
+    }
+    count += 3;
+  }
+  return count ? sum / count : 0;
+}
+
+/** Peak signal-to-noise ratio in decibels for 8 bit values, Infinity for identical images. */
+export function psnr(meanSquaredError) {
+  if (meanSquaredError === 0) return Infinity;
+  return 10 * Math.log10((255 * 255) / meanSquaredError);
+}
+
+/**
+ * Amplifies the last bit of every red, green and blue value to 0 or 255,
+ * which makes hidden data visible. Skipped (not fully opaque) pixels turn gray.
+ */
+export function lsbPlane(pixels) {
+  const out = new Uint8ClampedArray(pixels.length);
+  for (let i = 0; i < pixels.length; i += 4) {
+    if (pixels[i + 3] === 255) {
+      out[i] = (pixels[i] & 1) * 255;
+      out[i + 1] = (pixels[i + 1] & 1) * 255;
+      out[i + 2] = (pixels[i + 2] & 1) * 255;
+    } else {
+      out[i] = out[i + 1] = out[i + 2] = 128;
+    }
+    out[i + 3] = 255;
+  }
+  return out;
+}
+
+/** Natural logarithm of the gamma function (Lanczos approximation). */
+function logGamma(x) {
+  const g = [
+    676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059,
+    12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7,
+  ];
+  if (x < 0.5) return Math.log(Math.PI / Math.sin(Math.PI * x)) - logGamma(1 - x);
+  x -= 1;
+  let a = 0.99999999999980993;
+  const t = x + 7.5;
+  for (let i = 0; i < 8; i++) a += g[i] / (x + i + 1);
+  return 0.5 * Math.log(2 * Math.PI) + (x + 0.5) * Math.log(t) - t + Math.log(a);
+}
+
+/** Regularized upper incomplete gamma function Q(a, x), as in Numerical Recipes. */
+export function gammaQ(a, x) {
+  if (x <= 0) return 1;
+  if (x < a + 1) {
+    let sum = 1 / a;
+    let term = sum;
+    for (let n = 1; n < 1000; n++) {
+      term *= x / (a + n);
+      sum += term;
+      if (Math.abs(term) < Math.abs(sum) * 1e-15) break;
+    }
+    return Math.max(0, 1 - sum * Math.exp(-x + a * Math.log(x) - logGamma(a)));
+  }
+  const tiny = 1e-300;
+  let b = x + 1 - a;
+  let c = 1 / tiny;
+  let d = 1 / b;
+  let h = d;
+  for (let i = 1; i < 1000; i++) {
+    const an = -i * (i - a);
+    b += 2;
+    d = an * d + b;
+    if (Math.abs(d) < tiny) d = tiny;
+    c = b + an / c;
+    if (Math.abs(c) < tiny) c = tiny;
+    d = 1 / d;
+    const delta = d * c;
+    h *= delta;
+    if (Math.abs(delta - 1) < 1e-15) break;
+  }
+  return Math.min(1, Math.exp(-x + a * Math.log(x) - logGamma(a)) * h);
+}
+
+/** Probability that a chi-square statistic this large happens by chance, with the given degrees of freedom. */
+export function chiSquareSurvival(statistic, dof) {
+  return gammaQ(dof / 2, statistic / 2);
+}
+
+/** Smallest expected count of a pair of values that the test still uses. */
+export const MIN_EXPECTED = 5;
+
+/**
+ * Chi-square test of Westfeld and Pfitzmann on a histogram of 256 values.
+ * Embedding random bits makes the counts of 2k and 2k + 1 nearly equal, so a high
+ * probability means that the values look like LSB embedding.
+ */
+export function chiSquareFromHistogram(histogram) {
+  let statistic = 0;
+  let pairs = 0;
+  for (let k = 0; k < 128; k++) {
+    const expected = (histogram[2 * k] + histogram[2 * k + 1]) / 2;
+    if (expected < MIN_EXPECTED) continue;
+    const d = histogram[2 * k] - expected;
+    statistic += (d * d) / expected;
+    pairs++;
+  }
+  if (pairs < 2) return { statistic, dof: 0, probability: 0 };
+  const dof = pairs - 1;
+  return { statistic, dof, probability: chiSquareSurvival(statistic, dof) };
+}
+
+/**
+ * Runs the chi-square attack over growing portions of the image in scan order:
+ * the first 1%, the first 2% and so on, pooled over the red, green and blue values.
+ * Returns one point per step with the portion (0 to 1) and the probability.
+ */
+export function chiSquareCurve(pixels, steps = 100) {
+  const slots = opaqueSlots(pixels);
+  const histogram = new Float64Array(256);
+  const curve = [];
+  let next = 0;
+  for (let step = 1; step <= steps; step++) {
+    const end = Math.round((slots.length * step) / steps);
+    for (; next < end; next++) histogram[pixels[slots[next]]]++;
+    curve.push({ portion: step / steps, probability: chiSquareFromHistogram(histogram).probability });
+  }
+  return curve;
+}
+
+/**
+ * Runs the chi-square test on each step of the image on its own, rather than on growing portions,
+ * which shows where the embedded data ends more precisely than the growing curve.
+ */
+export function chiSquareWindows(pixels, steps = 100) {
+  const slots = opaqueSlots(pixels);
+  const windows = [];
+  for (let step = 0; step < steps; step++) {
+    const histogram = new Float64Array(256);
+    const start = Math.round((slots.length * step) / steps);
+    const end = Math.round((slots.length * (step + 1)) / steps);
+    for (let i = start; i < end; i++) histogram[pixels[slots[i]]]++;
+    windows.push({ portion: (step + 1) / steps, probability: chiSquareFromHistogram(histogram).probability });
+  }
+  return windows;
+}
+
+/** Mean probability of the first steps of the growing curve above which the image is suspicious. */
+export const SUSPICIOUS = 0.5;
+/** Number of first steps of the growing curve that decide whether the image is suspicious. */
+export const EARLY_STEPS = 5;
+/** Probability below which a single step counts as clean. */
+export const CLEAN = 0.2;
+
+/**
+ * Reads the chi-square results the way Eve would.
+ * The image is suspicious when the first steps of the growing curve look like embedded data
+ * on average, which is steadier than a single step on a small image.
+ * The estimated end of the data is the last step of the run of non-clean windows from the start,
+ * where a single clean window inside the run is forgiven.
+ */
+export function verdict(curve, windows) {
+  const early = curve.slice(0, EARLY_STEPS);
+  const mean = early.reduce((sum, point) => sum + point.probability, 0) / Math.max(1, early.length);
+  if (!early.length || mean < SUSPICIOUS) return { suspicious: false, endPortion: 0 };
+  let last = 0;
+  for (let i = 1; i < windows.length; i++) {
+    if (windows[i].probability >= CLEAN) last = i;
+    else if (i + 1 >= windows.length || windows[i + 1].probability < CLEAN) break;
+  }
+  return { suspicious: true, endPortion: windows[last].portion };
+}
