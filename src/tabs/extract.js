@@ -62,9 +62,16 @@ export function initExtract(app) {
       const parts = ["Found"];
       if (result.encrypted) parts.push("decrypted");
       if (result.randomized) parts.push("scattered");
+      if (result.decoy !== undefined) parts.push("behind a decoy");
       show(parts.join(" · "), "ok", result.text);
       lastText = result.text;
       $("extract-copy").disabled = false;
+      if (result.decoy !== undefined) {
+        const note = document.createElement("p");
+        note.className = "note";
+        note.textContent = `Anyone without the password reads only the decoy: “${result.decoy}”`;
+        output.append(note);
+      }
       if (password && !result.encrypted) {
         const note = document.createElement("p");
         note.className = "note";

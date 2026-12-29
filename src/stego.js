@@ -138,6 +138,24 @@ export class SequentialOrder {
 }
 
 /**
+ * Hands out value positions for the real message of false steganography, after Ogiela and Koptyra:
+ * fully opaque pixels in an order chosen by a seed, where an even pixel number uses red and an odd
+ * one uses blue. The real message goes into the second lowest bit of these values.
+ */
+export class DecoyOrder {
+  constructor(pixels, seed) {
+    const bases = [];
+    for (let i = 0; i < pixels.length; i += 4) if (pixels[i + 3] === 255) bases.push(i);
+    this.order = new ShuffledOrder(bases, seed);
+  }
+
+  /** Returns the next n positions. */
+  take(n) {
+    return this.order.take(n).map((base) => base + ((base / 4) % 2 === 0 ? 0 : 2));
+  }
+}
+
+/**
  * Writes bytes into the given positions, most significant bit first.
  * With matching, a value that needs a different last bit moves by ±1 at random,
  * instead of having its last bit replaced. Returns the number of changed values.
@@ -214,18 +232,45 @@ export async function hide(pixels, payload, {
   return { pixels: out, bytesWritten: bytes.length, changed };
 }
 
+/**
+ * False steganography after Ogiela and Koptyra: hides a decoy message that anyone can read
+ * in the lowest bits in scan order, and the real, encrypted message in the second lowest bit
+ * of red or blue values at pixels chosen by the password. An attacker who finds the decoy
+ * has no reason to look further, and the decoy does not reveal where the real message is.
+ */
+export async function hideWithDecoy(pixels, payload, decoy, { password, iterations } = {}) {
+  if (!password) throw new Error("The real message behind a decoy needs a password");
+  const body = await encrypt(payload, password, iterations);
+  const bytes = new Uint8Array(HEADER_BYTES + body.length);
+  bytes.set(buildHeader(makeFlags({ encrypted: true, type: TYPE_TEXT }), body.length), 0);
+  bytes.set(body, HEADER_BYTES);
+  const opaquePixels = opaqueSlots(pixels).length / 3;
+  if (bytes.length * 8 > opaquePixels) throw new CapacityError(bytes.length, Math.floor(opaquePixels / 8));
+
+  const first = await hide(pixels, decoy);
+  const order = new DecoyOrder(pixels, await shuffleSeed(password, iterations));
+  const changed = writeBits(first.pixels, order.take(bytes.length * 8), bytes, { plane: 1 });
+  return { pixels: first.pixels, bytesWritten: first.bytesWritten + bytes.length, changed: first.changed + changed };
+}
+
+/** Number of real message bytes that fit behind a decoy, header and encryption included. */
+export function decoyCapacity(pixels) {
+  return Math.floor(opaqueSlots(pixels).length / 3 / 8);
+}
+
 /** Reads a header and payload from an order of positions, or returns null without a valid header. */
-function readFrom(pixels, order, capacity) {
-  const header = parseHeader(readBytes(pixels, order.take(HEADER_BYTES * 8), HEADER_BYTES));
+function readFrom(pixels, order, capacity, plane = 0) {
+  const header = parseHeader(readBytes(pixels, order.take(HEADER_BYTES * 8), HEADER_BYTES, { plane }));
   if (!header || header.length === 0 || header.length > capacity - HEADER_BYTES) return null;
-  return { ...header, body: readBytes(pixels, order.take(header.length * 8), header.length) };
+  return { ...header, body: readBytes(pixels, order.take(header.length * 8), header.length, { plane }) };
 }
 
 /**
  * Extracts a hidden payload.
  *
  * Returns an object whose status is one of:
- * - "message": found, with type, encrypted, randomized, bytes and text (for text payloads),
+ * - "message": found, with type, encrypted, randomized, bytes, text (for text payloads)
+ *   and decoy (the decoy text, when the real message sat behind one),
  * - "no_message": no valid header,
  * - "needs_password": an encrypted message without a password,
  * - "wrong_password": decryption failed.
@@ -236,9 +281,17 @@ export async function extract(pixels, { password = "", iterations } = {}) {
 
   let found = readFrom(pixels, new SequentialOrder(slots), capacity);
   let randomized = false;
-  if (!found && password) {
-    found = readFrom(pixels, new ShuffledOrder(slots, await shuffleSeed(password, iterations)), capacity);
-    randomized = found !== null;
+  let decoy = null;
+  if (password && (!found || !found.encrypted)) {
+    const seed = await shuffleSeed(password, iterations);
+    const real = readFrom(pixels, new DecoyOrder(pixels, seed), Math.floor(slots.length / 3 / 8), 1);
+    if (real) {
+      if (found && found.type === TYPE_TEXT) decoy = bytesToText(found.body);
+      found = real;
+    } else if (!found) {
+      found = readFrom(pixels, new ShuffledOrder(slots, seed), capacity);
+      randomized = found !== null;
+    }
   }
   if (!found) return { status: "no_message" };
 
@@ -254,6 +307,7 @@ export async function extract(pixels, { password = "", iterations } = {}) {
   }
 
   const result = { status: "message", type: found.type, encrypted: found.encrypted, randomized, bytes };
+  if (decoy !== null) result.decoy = decoy;
   if (found.type === TYPE_TEXT) {
     result.text = bytesToText(bytes);
     if (result.text === null) return { status: "no_message" };

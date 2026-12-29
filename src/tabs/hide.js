@@ -5,7 +5,7 @@
 
 import { loadImage, savePng, drawPixels, formatBytes } from "../image_io.js";
 import {
-  hide, capacityBytes, randomFiller, textToBytes, opaqueSlots, CapacityError,
+  hide, hideWithDecoy, decoyCapacity, capacityBytes, randomFiller, textToBytes, opaqueSlots, CapacityError,
   HEADER_BYTES, TYPE_TEXT, TYPE_RANDOM,
 } from "../stego.js";
 import { OVERHEAD_BYTES } from "../crypto.js";
@@ -21,8 +21,11 @@ export function initHide(app, samples) {
   const status = $("hide-status");
   const fillButtons = [...document.querySelectorAll("[data-fill]")];
 
+  const decoy = $("hide-decoy");
+  const useDecoy = $("hide-use-decoy");
   let cover = null;
   let capacity = 0;
+  let realCapacity = 0;
   let filler = 0;
   let downloadUrl = null;
 
@@ -37,6 +40,7 @@ export function initHide(app, samples) {
       const opaque = opaqueSlots(image.pixels).length / 3;
       cover = { ...image, name };
       capacity = capacityBytes(image.pixels);
+      realCapacity = decoyCapacity(image.pixels);
       drawPixels($("hide-original"), image.pixels, image.width, image.height);
       $("hide-stego").getContext("2d").clearRect(0, 0, 1e4, 1e4);
       const parts = [`${name}, ${formatNumber(image.width)} × ${formatNumber(image.height)} px`];
@@ -63,6 +67,22 @@ export function initHide(app, samples) {
     status.textContent = "";
   }
 
+  /** Whether the real message hides behind a decoy, which needs both texts and a password. */
+  function decoyMode() {
+    return useDecoy.checked;
+  }
+
+  /** Checks the decoy mode inputs and returns a problem to show, or an empty string. */
+  function decoyProblem() {
+    if (!password.value) return "A decoy needs a password for the real message.";
+    if (!decoy.value) return "Write the decoy message too.";
+    if (HEADER_BYTES + textToBytes(message.value).length + OVERHEAD_BYTES > realCapacity) {
+      return `Too long: the real message can use ${formatBytes(realCapacity)}.`;
+    }
+    if (HEADER_BYTES + textToBytes(decoy.value).length > capacity) return "The decoy does not fit.";
+    return "";
+  }
+
   /** Bytes the current payload needs, header and encryption included. */
   function neededBytes() {
     const body = filler ? Math.floor(capacity * filler) - HEADER_BYTES - (password.value ? OVERHEAD_BYTES : 0)
@@ -82,6 +102,10 @@ export function initHide(app, samples) {
       capacityLine.textContent = "Choose an image first.";
     } else if (!hasPayload) {
       capacityLine.textContent = `The image holds ${formatBytes(capacity)}.`;
+    } else if (decoyMode()) {
+      const problem = decoyProblem();
+      capacityLine.textContent = problem || `The real message goes into the second lowest bits, which hold ${formatBytes(realCapacity)}.`;
+      if (problem) capacityLine.classList.add("error");
     } else {
       const needed = neededBytes();
       const share = (100 * needed) / capacity;
@@ -92,7 +116,10 @@ export function initHide(app, samples) {
         capacityLine.textContent = `Uses ${share < 1 ? share.toFixed(2) : share.toFixed(0)}% of the capacity, ${formatBytes(needed)} of ${formatBytes(capacity)}.`;
       }
     }
-    button.disabled = !cover || !hasPayload || neededBytes() > capacity;
+    button.disabled = !cover || !hasPayload || (decoyMode() ? decoyProblem() !== "" : neededBytes() > capacity);
+    for (const fill of fillButtons) fill.disabled = decoyMode();
+    $("hide-matching").disabled = decoyMode();
+    if (decoyMode()) { scatter.disabled = true; scatter.checked = false; $("hide-matching").checked = false; }
     const active = !cover ? "step-image" : !hasPayload ? "step-message" : "step-hide";
     for (const step of document.querySelectorAll(".step")) step.classList.toggle("active", step.id === active);
   }
@@ -122,9 +149,11 @@ export function initHide(app, samples) {
       const { randomized, matching } = options();
       const encrypted = password.value !== "";
       const payload = filler ? randomFiller(cover.pixels, filler, { encrypted }) : textToBytes(message.value);
-      const result = await hide(cover.pixels, payload, {
-        type: filler ? TYPE_RANDOM : TYPE_TEXT, password: password.value, randomized, matching,
-      });
+      const result = decoyMode()
+        ? await hideWithDecoy(cover.pixels, payload, textToBytes(decoy.value), { password: password.value })
+        : await hide(cover.pixels, payload, {
+          type: filler ? TYPE_RANDOM : TYPE_TEXT, password: password.value, randomized, matching,
+        });
       const blob = await savePng(result.pixels, cover.width, cover.height);
       const error = mse(cover.pixels, result.pixels);
       drawPixels($("hide-stego"), result.pixels, cover.width, cover.height);
@@ -134,7 +163,7 @@ export function initHide(app, samples) {
       downloadUrl = URL.createObjectURL(blob);
       $("hide-download").disabled = false;
       status.className = "status ok";
-      const notes = [encrypted && "encrypted", randomized && "scattered", matching && "with LSB matching"].filter(Boolean);
+      const notes = [encrypted && "encrypted", randomized && "scattered", matching && "with LSB matching", decoyMode() && "behind a decoy"].filter(Boolean);
       status.textContent = `Hidden ${formatBytes(result.bytesWritten)}${notes.length ? `, ${notes.join(", ")}` : ""}.`;
       app.publishStego({
         blob, width: cover.width, height: cover.height,
@@ -160,6 +189,14 @@ export function initHide(app, samples) {
   });
   for (const fill of fillButtons) fill.addEventListener("click", () => setFiller(Number(fill.dataset.fill)));
   message.addEventListener("input", () => { resetResult(); update(); });
+  decoy.addEventListener("input", () => { resetResult(); update(); });
+  useDecoy.addEventListener("change", () => {
+    if (useDecoy.checked && filler) setFiller(filler);
+    decoy.hidden = !useDecoy.checked;
+    message.placeholder = useDecoy.checked ? "The real, secret message" : "The cake is a lie.";
+    resetResult();
+    update();
+  });
   password.addEventListener("input", () => { resetResult(); update(); });
   $("hide-options").addEventListener("change", () => { resetResult(); update(); });
   button.addEventListener("click", run);

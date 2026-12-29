@@ -62,12 +62,16 @@
         <div class="card step" id="step-message">
           <span class="label">Step 2</span>
           <h2>Write message</h2>
-          <textarea id="hide-message" rows="3" placeholder="The cake is a lie."></textarea>
+          <textarea id="hide-message" rows="3" placeholder="The cake is a lie." aria-label="Message"></textarea>
+          <textarea id="hide-decoy" rows="2" placeholder="Decoy that anyone can read, for example a shopping list" aria-label="Decoy message" hidden></textarea>
           <div class="filler">
             <span class="note">Or fill with random data</span>
             <button class="small" data-fill="0.25">25%</button>
             <button class="small" data-fill="0.5">50%</button>
             <button class="small" data-fill="1">100%</button>
+          </div>
+          <div class="options">
+            <label title="False steganography of Ogiela and Koptyra: a readable decoy in the lowest bits and the real, encrypted message in the second lowest bits"><input type="checkbox" id="hide-use-decoy"> Hide it behind a decoy message</label>
           </div>
         </div>
 
@@ -159,8 +163,13 @@
       <div class="card">
         <div class="row between">
           <h2>2. LSB plane</h2>
+          <div class="row">
           <div class="segmented" id="analyze-channel" role="group" aria-label="Channel">
             <button data-channel="0">R</button><button data-channel="1">G</button><button data-channel="2">B</button><button data-channel="all" aria-pressed="true">All</button>
+          </div>
+          <div class="segmented" id="analyze-bit" role="group" aria-label="Bit">
+            <button data-plane="0" aria-pressed="true">1st bit</button><button data-plane="1">2nd bit</button>
+          </div>
           </div>
         </div>
         <canvas id="analyze-lsb" class="preview wide pixelated"></canvas>

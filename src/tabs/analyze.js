@@ -67,24 +67,24 @@ function channelPlane(plane, channel) {
 /** Sets up the Analyze tab. */
 export function initAnalyze(app) {
   const $ = (id) => document.getElementById(id);
-  let plane = null;
-  let size = null;
+  let image = null;
   let channel = "all";
+  let bit = 0;
 
-  /** Draws the LSB plane for the chosen channel. */
+  /** Draws the chosen bit plane for the chosen channel. */
   function drawPlane() {
-    if (plane) drawPixels($("analyze-lsb"), channelPlane(plane, channel), size.width, size.height);
+    if (!image) return;
+    drawPixels($("analyze-lsb"), channelPlane(lsbPlane(image.pixels, bit), channel), image.width, image.height);
   }
 
   /** Runs every attack on an image and shows the results. */
-  async function analyze(image, name, coverPixels = null) {
+  async function analyze(loaded, name, coverPixels = null) {
+    image = loaded;
     const { pixels, width, height } = image;
-    size = { width, height };
     drawPixels($("analyze-image"), pixels, width, height);
     $("analyze-image-info").textContent = `${name}, ${formatNumber(width)} × ${formatNumber(height)} px`;
     $("analyze-headline").textContent = "Analyzing…";
 
-    plane = lsbPlane(pixels);
     drawPlane();
 
     const curve = chiSquareCurve(pixels);
@@ -141,6 +141,13 @@ export function initAnalyze(app) {
     button.addEventListener("click", () => {
       channel = button.dataset.channel;
       for (const other of document.querySelectorAll("[data-channel]")) other.setAttribute("aria-pressed", String(other === button));
+      drawPlane();
+    });
+  }
+  for (const button of document.querySelectorAll("[data-plane]")) {
+    button.addEventListener("click", () => {
+      bit = Number(button.dataset.plane);
+      for (const other of document.querySelectorAll("[data-plane]")) other.setAttribute("aria-pressed", String(other === button));
       drawPlane();
     });
   }

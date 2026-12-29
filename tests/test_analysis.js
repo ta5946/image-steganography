@@ -36,6 +36,11 @@ test("the LSB plane shows last bits as 0 or 255 and skipped pixels as gray", () 
   assert.deepEqual([...plane], [255, 0, 255, 255, 128, 128, 128, 255]);
 });
 
+test("plane 1 shows the second lowest bit", () => {
+  const plane = lsbPlane(new Uint8ClampedArray([2, 1, 3, 255]), 1);
+  assert.deepEqual([...plane], [255, 0, 255, 255]);
+});
+
 test("the chi-square probability matches SciPy", () => {
   const fixtures = [
     [10, 5, 0.07523524614651217],

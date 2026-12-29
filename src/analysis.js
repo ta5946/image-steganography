@@ -28,15 +28,16 @@ export function psnr(meanSquaredError) {
 
 /**
  * Amplifies the last bit of every red, green and blue value to 0 or 255,
- * which makes hidden data visible. Skipped (not fully opaque) pixels turn gray.
+ * which makes hidden data visible. Plane 1 shows the second lowest bit instead.
+ * Skipped (not fully opaque) pixels turn gray.
  */
-export function lsbPlane(pixels) {
+export function lsbPlane(pixels, plane = 0) {
   const out = new Uint8ClampedArray(pixels.length);
   for (let i = 0; i < pixels.length; i += 4) {
     if (pixels[i + 3] === 255) {
-      out[i] = (pixels[i] & 1) * 255;
-      out[i + 1] = (pixels[i + 1] & 1) * 255;
-      out[i + 2] = (pixels[i + 2] & 1) * 255;
+      out[i] = ((pixels[i] >> plane) & 1) * 255;
+      out[i + 1] = ((pixels[i + 1] >> plane) & 1) * 255;
+      out[i + 2] = ((pixels[i + 2] >> plane) & 1) * 255;
     } else {
       out[i] = out[i + 1] = out[i + 2] = 128;
     }

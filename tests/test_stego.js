@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   opaqueSlots, capacityBytes, messageCapacity, buildHeader, parseHeader, makeFlags,
   writeBits, readBytes, hide, extract, randomFiller, textToBytes, bytesToText,
-  ShuffledOrder, SequentialOrder, CapacityError,
+  ShuffledOrder, SequentialOrder, DecoyOrder, CapacityError, hideWithDecoy, decoyCapacity,
   HEADER_BYTES, TYPE_TEXT, TYPE_RANDOM,
 } from "../src/stego.js";
 import { OVERHEAD_BYTES } from "../src/crypto.js";
@@ -180,4 +180,53 @@ test("random filler fills the given share of the capacity and reads back", async
     assert.equal(result.type, TYPE_RANDOM);
     assert.deepEqual(result.bytes, filler);
   }
+});
+
+test("the decoy order uses red for even and blue for odd pixel numbers, skipping transparent pixels", () => {
+  const pixels = makeCover(20, 10);
+  pixels[3] = 0;
+  const positions = new DecoyOrder(pixels, [5, 6, 7, 8]).take(199);
+  const unique = new Set(positions);
+  assert.equal(unique.size, 199);
+  for (const position of positions) {
+    const pixel = Math.floor(position / 4);
+    assert.notEqual(pixel, 0);
+    assert.equal(position % 4, pixel % 2 === 0 ? 0 : 2);
+  }
+});
+
+test("false steganography: anyone reads the decoy, the password reveals the real message", async () => {
+  const cover = makeCover();
+  const { pixels } = await hideWithDecoy(cover, textToBytes(text), textToBytes("Shopping list: milk, eggs."), {
+    password: "dragon", iterations: FAST,
+  });
+  const plain = await extract(pixels, { iterations: FAST });
+  assert.equal(plain.text, "Shopping list: milk, eggs.");
+  assert.equal(plain.encrypted, false);
+  const real = await extract(pixels, { password: "dragon", iterations: FAST });
+  assert.equal(real.text, text);
+  assert.equal(real.encrypted, true);
+  assert.equal(real.decoy, "Shopping list: milk, eggs.");
+  const wrong = await extract(pixels, { password: "wawel", iterations: FAST });
+  assert.equal(wrong.text, "Shopping list: milk, eggs.");
+  assert.equal(wrong.decoy, undefined);
+});
+
+test("false steganography keeps the lowest bits for the decoy and changes values by at most 3", async () => {
+  const cover = makeCover();
+  const decoy = textToBytes("Shopping list: milk, eggs.");
+  const { pixels } = await hideWithDecoy(cover, textToBytes(text), decoy, { password: "dragon", iterations: FAST });
+  const decoyOnly = (await hide(cover, decoy)).pixels;
+  for (let i = 0; i < cover.length; i++) {
+    assert.equal(pixels[i] & 1, decoyOnly[i] & 1);
+    assert.ok(Math.abs(pixels[i] - cover[i]) <= 3);
+  }
+});
+
+test("false steganography needs a password and room for the real message", async () => {
+  const cover = makeCover(20, 20);
+  await assert.rejects(hideWithDecoy(cover, textToBytes(text), textToBytes("x"), {}));
+  await assert.rejects(hideWithDecoy(cover, new Uint8Array(decoyCapacity(cover)), textToBytes("x"), {
+    password: "dragon", iterations: FAST,
+  }), CapacityError);
 });

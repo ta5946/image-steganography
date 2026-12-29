@@ -135,3 +135,23 @@ test("scattering needs a password", async ({ page }) => {
   await page.fill("#hide-password", "dragon");
   await expect(page.locator("#hide-randomized")).toBeEnabled();
 });
+
+test("false steganography: Eve reads the decoy, Bob reads the real message", async ({ page }) => {
+  await page.selectOption("#hide-sample", "retina.jpg");
+  await page.check("#hide-use-decoy");
+  await page.fill("#hide-message", MESSAGE);
+  await page.fill("#hide-decoy", "Shopping list: milk, eggs, bread.");
+  await expect(page.locator("#hide-button")).toBeDisabled();
+  await page.fill("#hide-password", "dragon");
+  await page.click("#hide-button");
+  await expect(page.locator("#hide-status")).toContainText("behind a decoy", { timeout: 30_000 });
+  await page.click("#tab-analyze");
+  await page.click("#analyze-from-hide");
+  await expect(page.locator("#analyze-read")).toHaveText("Yes: “Shopping list: milk, eggs, bread.”", { timeout: 30_000 });
+  await page.click("#tab-extract");
+  await page.click("#extract-from-hide");
+  expect(await extractWith(page, "")).toBe("Found");
+  await expect(page.locator("#extract-message")).toHaveText("Shopping list: milk, eggs, bread.");
+  expect(await extractWith(page, "dragon")).toBe("Found · decrypted · behind a decoy");
+  await expect(page.locator("#extract-message")).toContainText(MESSAGE);
+});
