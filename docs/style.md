@@ -11,7 +11,7 @@ This document describes how the demo looks, next to the [feature specification](
 
 ## Theme
 
-We use one light theme, inspired by the muted look of Yeezy clothing and stores: sand and bone tones, tiny uppercase labels, square corners and no decoration. The [theme image](layouts/theme.png) shows it on a small version of the page.
+We use one light theme, inspired by the muted look of Yeezy clothing and stores: sand and bone tones, tiny uppercase labels, square corners and no decoration. The [theme image](layouts/theme.png) shows it on a small version of the page, which is also available as a [web page](layouts/theme.html).
 
 | Role | Color |
 |---|---|
