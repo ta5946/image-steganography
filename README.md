@@ -51,8 +51,8 @@ The first version covers the core features, which together show hiding, encrypti
 | Member | Role | Responsibilities |
 |---|---|---|
 | **Claude** | Project manager | Writes plans, sets deadlines, implements nothing and takes credit for everything |
-| **Alice** | Steganographer | Embedding, extraction, encryption, and the Hide and Extract tabs |
-| **Eve** | Steganalyst | MSE, PSNR, the LSB plane view, the chi-square attack and the Analyze tab |
+| **Alice** (Tjaš) | Steganographer | Embedding, extraction, encryption, and the Hide and Extract tabs |
+| **Eve** (Alex) | Steganalyst | MSE, PSNR, the LSB plane view, the chi-square attack and the Analyze tab |
 
 Alice and Eve share deployment to GitHub Pages, testing on a few sample images and preparing the live demo.
 
