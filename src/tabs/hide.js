@@ -9,7 +9,7 @@ import {
   HEADER_BYTES, TYPE_TEXT, TYPE_RANDOM,
 } from "../stego.js";
 import { OVERHEAD_BYTES } from "../crypto.js";
-import { mse, psnr } from "../analysis.js";
+import { mse, psnr, ssim } from "../analysis.js";
 import { onImageDrop, formatNumber, formatPsnr } from "./common.js";
 
 /** Sets up the Hide tab. */
@@ -63,6 +63,7 @@ export function initHide(app, samples) {
   function resetResult() {
     $("hide-mse").textContent = "–";
     $("hide-psnr").textContent = "–";
+    $("hide-ssim").textContent = "–";
     $("hide-download").disabled = true;
     status.textContent = "";
   }
@@ -159,6 +160,7 @@ export function initHide(app, samples) {
       drawPixels($("hide-stego"), result.pixels, cover.width, cover.height);
       $("hide-mse").textContent = error.toFixed(error < 0.01 ? 4 : 2);
       $("hide-psnr").textContent = formatPsnr(psnr(error));
+      $("hide-ssim").textContent = ssim(cover.pixels, result.pixels, cover.width, cover.height).toFixed(4);
       if (downloadUrl) URL.revokeObjectURL(downloadUrl);
       downloadUrl = URL.createObjectURL(blob);
       $("hide-download").disabled = false;

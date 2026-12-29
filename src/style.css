@@ -233,7 +233,7 @@ main { flex: 1; padding: var(--gap) var(--page); }
 .result { display: grid; grid-template-columns: 1fr 1fr 280px; gap: var(--gap); }
 .result figure { margin: 0; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .result figcaption { font-size: 13px; color: var(--muted); }
-.metrics { display: flex; flex-direction: column; gap: 12px; }
+.metrics { display: flex; flex-direction: column; gap: 10px; }
 .metric .value { display: block; font: 500 26px/1.2 var(--mono); }
 .fact .value { display: block; font-size: 17px; font-weight: 500; }
 .card > button.small { align-self: flex-start; }

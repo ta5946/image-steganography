@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  mse, psnr, lsbPlane, gammaQ, chiSquareSurvival, chiSquareFromHistogram,
+  mse, psnr, ssim, lsbPlane, gammaQ, chiSquareSurvival, chiSquareFromHistogram,
   chiSquareCurve, chiSquareWindows, verdict,
 } from "../src/analysis.js";
 import { hide, randomFiller, textToBytes, TYPE_RANDOM } from "../src/stego.js";
@@ -29,6 +29,21 @@ test("MSE counts only red, green and blue values", () => {
 test("PSNR matches the formula, about 51.1 dB for an MSE of 0.5", () => {
   assert.ok(Math.abs(psnr(0.5) - 51.1411) < 1e-3);
   assert.ok(Math.abs(psnr(1) - 48.1308) < 1e-3);
+});
+
+test("SSIM is 1 for identical images and drops with noise", () => {
+  const a = makeCover(64, 48);
+  assert.ok(Math.abs(ssim(a, a, 64, 48) - 1) < 1e-12);
+  const noisy = a.map((v, i) => (i % 4 === 3 ? v : v + ((i * 7919) % 41) - 20));
+  const value = ssim(a, noisy, 64, 48);
+  assert.ok(value < 0.99 && value > 0);
+  assert.ok(Math.abs(value - ssim(noisy, a, 64, 48)) < 1e-12);
+  assert.throws(() => ssim(a, a, 10, 10));
+});
+
+test("SSIM works on images smaller than its window", () => {
+  const tiny = makeCover(3, 2);
+  assert.ok(Math.abs(ssim(tiny, tiny, 3, 2) - 1) < 1e-12);
 });
 
 test("the LSB plane shows last bits as 0 or 255 and skipped pixels as gray", () => {

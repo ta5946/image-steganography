@@ -27,6 +27,51 @@ export function psnr(meanSquaredError) {
 }
 
 /**
+ * Structural similarity index (SSIM) of the brightness of two images, from 1 for identical
+ * images down to 0 and below. It compares local means, contrasts and structure in windows of
+ * 8 × 8 pixels, moved by 4 pixels at a time, and averages them.
+ */
+export function ssim(a, b, width, height, { window = 8, stride = 4 } = {}) {
+  if (a.length !== b.length || a.length !== width * height * 4) throw new Error("Images differ in size");
+  const luma = (pixels) => {
+    const out = new Float64Array(width * height);
+    for (let i = 0; i < out.length; i++) {
+      out[i] = 0.299 * pixels[i * 4] + 0.587 * pixels[i * 4 + 1] + 0.114 * pixels[i * 4 + 2];
+    }
+    return out;
+  };
+  const x = luma(a);
+  const y = luma(b);
+  const c1 = (0.01 * 255) ** 2;
+  const c2 = (0.03 * 255) ** 2;
+  const w = Math.min(window, width);
+  const h = Math.min(window, height);
+  let total = 0;
+  let count = 0;
+  for (let top = 0; top + h <= height; top += stride) {
+    for (let left = 0; left + w <= width; left += stride) {
+      let sx = 0, sy = 0, sxx = 0, syy = 0, sxy = 0;
+      for (let row = top; row < top + h; row++) {
+        for (let col = left; col < left + w; col++) {
+          const u = x[row * width + col];
+          const v = y[row * width + col];
+          sx += u; sy += v; sxx += u * u; syy += v * v; sxy += u * v;
+        }
+      }
+      const n = w * h;
+      const mx = sx / n;
+      const my = sy / n;
+      const vx = sxx / n - mx * mx;
+      const vy = syy / n - my * my;
+      const cov = sxy / n - mx * my;
+      total += ((2 * mx * my + c1) * (2 * cov + c2)) / ((mx * mx + my * my + c1) * (vx + vy + c2));
+      count++;
+    }
+  }
+  return total / count;
+}
+
+/**
  * Amplifies the last bit of every red, green and blue value to 0 or 255,
  * which makes hidden data visible. Plane 1 shows the second lowest bit instead.
  * Skipped (not fully opaque) pixels turn gray.

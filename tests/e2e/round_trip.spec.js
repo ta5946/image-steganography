@@ -39,6 +39,7 @@ for (const sample of SAMPLES) {
   test(`round trip through the stego PNG on ${sample}`, async ({ page }) => {
     await hideMessage(page, sample, "dragon");
     await expect(page.locator("#hide-psnr")).toHaveText(/dB/);
+    await expect(page.locator("#hide-ssim")).toHaveText(/^(0\.99|1\.00)/);
     await page.click("#tab-extract");
     await page.click("#extract-from-hide");
     expect(await extractWith(page, "")).toBe("Locked");

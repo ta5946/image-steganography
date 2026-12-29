@@ -7,7 +7,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
 import { hide, extract, randomFiller, textToBytes, opaqueSlots, TYPE_RANDOM } from "../src/stego.js";
-import { chiSquareCurve, chiSquareWindows, verdict, mse, psnr } from "../src/analysis.js";
+import { chiSquareCurve, chiSquareWindows, verdict, mse, psnr, ssim } from "../src/analysis.js";
 import { readPng } from "./png.js";
 import { FAST } from "./helpers.js";
 
@@ -24,7 +24,7 @@ test("there are PNG demo images to test", () => {
 });
 
 for (const name of names) {
-  const { pixels: cover } = readPng(new URL(name, folder));
+  const { pixels: cover, width, height } = readPng(new URL(name, folder));
 
   test(`${name}: the clean image gives no false alarm`, () => {
     assert.equal(attack(cover).suspicious, false);
@@ -55,6 +55,7 @@ for (const name of names) {
     const { pixels } = await hide(cover, textToBytes(message), { password: "dragon", iterations: FAST });
     assert.equal((await extract(pixels, { password: "dragon", iterations: FAST })).text, message);
     assert.ok(psnr(mse(cover, pixels)) > 60);
+    assert.ok(ssim(cover, pixels, width, height) > 0.9999);
     assert.ok(opaqueSlots(cover).length > 0);
   });
 }
