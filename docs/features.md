@@ -14,13 +14,14 @@ The Extract and Analyze tabs have a **Use image from Hide** button that loads Al
 
 The core features together show hiding, encryption, invisibility and detection, which is the full story of the demo:
 
-- **Hide.** We embed the message in the least significant bits (LSBs) of the red, green and blue values, only in fully opaque pixels. The cover image can be a PNG or a JPEG, and the stego image is always a PNG, which the user downloads with a **Download stego PNG** button.
+- **Hide.** We embed the message in the least significant bits (LSBs) of the red, green and blue values, only in fully opaque pixels. The cover image can be a PNG or a JPEG, and the stego image is always a PNG, which the user downloads with a **Download stego PNG** button. A short note next to it says to send the file as a document rather than as a photo, because messaging apps recompress photos, which destroys the message.
 - **Extract.** We read the message back and show one of four clear results: the message, *no hidden message*, *wrong password* or *this message needs a password*.
 - **Encryption.** The user can enter a password, which encrypts the message with the Advanced Encryption Standard (AES) before embedding.
 - **Capacity check.** The Hide tab shows how much of the image the message uses and refuses a message that does not fit.
 - **Invisibility.** The Hide tab shows the cover and the stego image side by side, with the mean squared error (MSE) and the peak signal-to-noise ratio (PSNR) between them.
 - **LSB plane view.** The Analyze tab shows the amplified LSB plane, where the hidden data becomes visible to the eye.
-- **Chi-square attack.** The Analyze tab plots the chi-square detection probability over growing portions of the image, the first 1%, the first 2% and so on, with a verdict line that reads the plot for the audience.
+- **Chi-square attack.** The Analyze tab plots the chi-square detection probability over growing portions of the image, the first 1%, the first 2% and so on, next to a low curve for the clean cover when the image comes from the Hide tab, with a verdict line that reads the plot for the audience.
+- **Can Eve read it?** The Analyze tab also tries a plain extraction. Eve reads an unencrypted message straight out, while an encrypted one shows as unreadable, which shows what the encryption adds.
 - **Fill buttons.** Three buttons in the Hide tab fill 25%, 50% or 100% of the capacity with random looking data, so the chi-square curve shows clearly. The attack needs random looking data, because plain text gives a much weaker signal.
 - **Demo images.** The page comes with a few bundled test images, so the demo works without the user's own pictures.
 - **Browser check.** A self test at startup checks that the browser keeps pixel values unchanged. Some browsers add noise to images on purpose, which would destroy the hidden bits, so a warning bar then asks the user to open the page in Chrome.
@@ -31,7 +32,7 @@ The core features together show hiding, encryption, invisibility and detection, 
 
 We add these features if time allows, in no particular order:
 
-- **Randomized embedding.** The password chooses which pixels carry the message, which hides it from the chi-square attack.
+- **Randomized embedding.** The password chooses where in the image the message goes, which hides it from the chi-square attack.
 - **LSB matching.** We change a value by ±1 instead of replacing its last bit, which also defeats the chi-square attack.
 - **Multiple messages.** We build one of two versions. The preferred one is the false steganography of Ogiela and Koptyra, where a decoy message sits in the LSBs and the real, encrypted message sits in the second lowest bit of red or blue, at pixels chosen by the password. Eve's attack then finds the decoy, while the real message stays hidden. The alternative is plain multiple messages, each with its own password.
 - **Image in image.** We hide a whole image inside another, as in the *Hiding an image inside another* reference.

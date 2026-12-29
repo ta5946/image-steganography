@@ -54,7 +54,7 @@ For the optional features:
 
 - **Randomized embedding.** A seeded random generator shuffles the bit positions. The seed comes from the password with a fixed salt of the app, separate from the AES key, which uses the random salt inside the message. Randomized mode always encrypts.
 - **Multiple messages.** In the false steganography version, the real message uses the second lowest bit of red or blue at positions chosen by the password, rather than by a hash of the decoy as in the paper, so finding the decoy does not reveal the real message.
-- **Image in image.** We follow the method of the *Hiding an image inside another* reference, which puts the top bits of the hidden image into the low bits of the cover, and store the width and height of the hidden image.
+- **Image in image.** We follow the method of the *Hiding an image inside another* reference, which puts the top 4 bits of each value of the hidden image into the lowest 4 bits of the cover, a fixed split as in most tutorials. We also store the width and height of the hidden image.
 
 ## Repository
 
@@ -75,6 +75,9 @@ docs/                 specifications and layouts
 tests/                test_stego.js, test_crypto.js and test_analysis.js
 tests/e2e/            browser tests
 package.json          test commands
+README.md
+LICENSE
+cryptography-and-security-projects-2026-27.pdf   the course's list of projects
 ```
 
 - **Plain JavaScript.** We use JavaScript modules without a framework or a build step, so GitHub Pages serves the files as they are.
@@ -92,4 +95,4 @@ package.json          test commands
 
 ## Still open
 
-- **Demo images.** We will choose 5 to 10 standard test images that industry and research use, with licenses that allow them on GitHub.
+- **Demo images.** We will choose 5 to 10 standard test images that industry and research use, with licenses that allow them on GitHub. The set includes one image with transparent areas, which shows the skipped pixels, and one with a large flat area, such as a clear sky, which makes the LSB plane and the verdict easy to read.
