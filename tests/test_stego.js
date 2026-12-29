@@ -1,0 +1,183 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  opaqueSlots, capacityBytes, messageCapacity, buildHeader, parseHeader, makeFlags,
+  writeBits, readBytes, hide, extract, randomFiller, textToBytes, bytesToText,
+  ShuffledOrder, SequentialOrder, CapacityError,
+  HEADER_BYTES, TYPE_TEXT, TYPE_RANDOM,
+} from "../src/stego.js";
+import { OVERHEAD_BYTES } from "../src/crypto.js";
+import { makeCover, fixedRandom, FAST } from "./helpers.js";
+
+const text = "The cake is a lie. Žaba čaka ščuka, zażółć gęślą jaźń 🙂";
+
+test("only fully opaque pixels provide slots", () => {
+  const pixels = new Uint8ClampedArray([1, 2, 3, 255, 4, 5, 6, 254, 7, 8, 9, 255]);
+  assert.deepEqual([...opaqueSlots(pixels)], [0, 1, 2, 8, 9, 10]);
+});
+
+test("capacity counts 3 bits per opaque pixel and subtracts header and encryption", () => {
+  const pixels = makeCover(100, 80);
+  assert.equal(capacityBytes(pixels), Math.floor((100 * 80 * 3) / 8));
+  assert.equal(messageCapacity(pixels), capacityBytes(pixels) - HEADER_BYTES);
+  assert.equal(messageCapacity(pixels, { encrypted: true }), capacityBytes(pixels) - HEADER_BYTES - OVERHEAD_BYTES);
+});
+
+test("the header stores signature, version, flags and length", () => {
+  const header = buildHeader(makeFlags({ encrypted: true, type: TYPE_RANDOM }), 123456);
+  assert.equal(header.length, HEADER_BYTES);
+  assert.deepEqual(parseHeader(header), { encrypted: true, type: TYPE_RANDOM, length: 123456 });
+});
+
+test("a header with a wrong signature or version is rejected", () => {
+  const header = buildHeader(0, 10);
+  assert.equal(parseHeader(Uint8Array.from([0, ...header.slice(1)])), null);
+  const wrongVersion = header.slice();
+  wrongVersion[2] = 99;
+  assert.equal(parseHeader(wrongVersion), null);
+  assert.equal(parseHeader(new Uint8Array(3)), null);
+});
+
+test("bits are written most significant first and read back", () => {
+  const pixels = new Uint8ClampedArray(64).fill(100);
+  const positions = Uint32Array.from({ length: 16 }, (_, i) => i);
+  writeBits(pixels, positions, Uint8Array.from([0b10110001, 0xff]));
+  assert.deepEqual([...pixels.slice(0, 8)], [101, 100, 101, 101, 100, 100, 100, 101]);
+  assert.deepEqual([...readBytes(pixels, positions, 2)], [0b10110001, 0xff]);
+});
+
+test("replacement changes each value by at most 1 and only where needed", () => {
+  const pixels = makeCover();
+  const before = pixels.slice();
+  const positions = opaqueSlots(pixels).subarray(0, 800);
+  const bytes = randomFiller(pixels, 0.01).subarray(0, 100);
+  const changed = writeBits(pixels, positions, bytes);
+  let differing = 0;
+  for (let i = 0; i < pixels.length; i++) {
+    assert.ok(Math.abs(pixels[i] - before[i]) <= 1);
+    if (pixels[i] !== before[i]) differing++;
+  }
+  assert.equal(differing, changed);
+  for (let i = positions[positions.length - 1] + 1; i < pixels.length; i++) assert.equal(pixels[i], before[i]);
+});
+
+test("LSB matching moves values by ±1, stays in range and still reads back", () => {
+  const pixels = new Uint8ClampedArray([0, 255, 0, 255, 10, 11, 12, 13]);
+  const positions = Uint32Array.from({ length: 8 }, (_, i) => i);
+  writeBits(pixels, positions, Uint8Array.from([0b11001010]), { matching: true, random: fixedRandom() });
+  assert.deepEqual([...pixels.slice(0, 4)], [1, 255, 0, 254]);
+  assert.deepEqual([...readBytes(pixels, positions, 1)], [0b11001010]);
+});
+
+test("the second bit plane can be written and read without touching the first", () => {
+  const pixels = new Uint8ClampedArray(16).fill(0b101);
+  const positions = Uint32Array.from({ length: 8 }, (_, i) => i);
+  writeBits(pixels, positions, Uint8Array.from([0b10000000]), { plane: 1 });
+  assert.deepEqual([...readBytes(pixels, positions, 1, { plane: 1 })], [0b10000000]);
+  for (let i = 0; i < 8; i++) assert.equal(pixels[i] & 1, 1);
+});
+
+test("the shuffled order is a seeded permutation of the slots", () => {
+  const slots = Uint32Array.from({ length: 1000 }, (_, i) => i * 3);
+  const a = new ShuffledOrder(slots, [1, 2, 3, 4]);
+  const first = a.take(10);
+  const rest = a.take(5000);
+  const all = [...first, ...rest].sort((x, y) => x - y);
+  assert.deepEqual(all, [...slots]);
+  const b = new ShuffledOrder(slots, [1, 2, 3, 4]);
+  assert.deepEqual(b.take(10), first);
+  const c = new ShuffledOrder(slots, [4, 3, 2, 1]);
+  assert.notDeepEqual(c.take(10), first);
+  assert.deepEqual([...new SequentialOrder(slots).take(3)], [0, 3, 6]);
+});
+
+test("UTF-8 text with Slovenian, Polish letters and an emoji survives", () => {
+  assert.equal(bytesToText(textToBytes(text)), text);
+  assert.equal(bytesToText(Uint8Array.from([0xff, 0xfe])), null);
+});
+
+test("round trip without a password", async () => {
+  const cover = makeCover();
+  const { pixels } = await hide(cover, textToBytes(text));
+  const result = await extract(pixels);
+  assert.equal(result.status, "message");
+  assert.equal(result.text, text);
+  assert.equal(result.encrypted, false);
+  assert.equal(result.type, TYPE_TEXT);
+});
+
+test("hiding leaves the cover untouched and changes only the used values", async () => {
+  const cover = makeCover();
+  const copy = cover.slice();
+  const { pixels, bytesWritten } = await hide(cover, textToBytes(text));
+  assert.deepEqual(cover, copy);
+  const used = opaqueSlots(cover)[bytesWritten * 8 - 1];
+  for (let i = used + 1; i < cover.length; i++) assert.equal(pixels[i], cover[i]);
+});
+
+test("round trip with a password, and the password states", async () => {
+  const cover = makeCover();
+  const { pixels } = await hide(cover, textToBytes(text), { password: "dragon", iterations: FAST });
+  const ok = await extract(pixels, { password: "dragon", iterations: FAST });
+  assert.equal(ok.status, "message");
+  assert.equal(ok.text, text);
+  assert.equal(ok.encrypted, true);
+  assert.equal((await extract(pixels, { iterations: FAST })).status, "needs_password");
+  assert.equal((await extract(pixels, { password: "wawel", iterations: FAST })).status, "wrong_password");
+});
+
+test("round trip with randomized embedding", async () => {
+  const cover = makeCover();
+  const { pixels } = await hide(cover, textToBytes(text), { password: "dragon", randomized: true, iterations: FAST });
+  const ok = await extract(pixels, { password: "dragon", iterations: FAST });
+  assert.equal(ok.status, "message");
+  assert.equal(ok.randomized, true);
+  assert.equal(ok.text, text);
+  assert.equal((await extract(pixels, { iterations: FAST })).status, "no_message");
+  assert.equal((await extract(pixels, { password: "wawel", iterations: FAST })).status, "no_message");
+});
+
+test("randomized embedding needs a password", async () => {
+  await assert.rejects(hide(makeCover(), textToBytes("x"), { randomized: true }));
+});
+
+test("round trip with LSB matching", async () => {
+  const cover = makeCover();
+  const { pixels } = await hide(cover, textToBytes(text), { matching: true, random: fixedRandom(3) });
+  assert.equal((await extract(pixels)).text, text);
+});
+
+test("a clean image has no message", async () => {
+  assert.deepEqual(await extract(makeCover()), { status: "no_message" });
+  assert.deepEqual(await extract(new Uint8ClampedArray(400)), { status: "no_message" });
+});
+
+test("a message that is too long raises CapacityError", async () => {
+  const cover = makeCover(10, 10);
+  await assert.rejects(hide(cover, new Uint8Array(100)), CapacityError);
+  const fits = messageCapacity(cover);
+  await hide(cover, new Uint8Array(fits));
+  await assert.rejects(hide(cover, new Uint8Array(fits + 1)), CapacityError);
+});
+
+test("semi-transparent pixels are skipped and stay unchanged", async () => {
+  const cover = makeCover(40, 40);
+  for (let i = 3; i < cover.length; i += 32) cover[i] = 128;
+  const { pixels } = await hide(cover, textToBytes(text));
+  for (let i = 0; i < cover.length; i += 4) {
+    if (cover[i + 3] !== 255) assert.deepEqual(pixels.slice(i, i + 4), cover.slice(i, i + 4));
+  }
+  assert.equal((await extract(pixels)).text, text);
+});
+
+test("random filler fills the given share of the capacity and reads back", async () => {
+  const cover = makeCover();
+  for (const share of [0.25, 0.5, 1]) {
+    const filler = randomFiller(cover, share);
+    assert.equal(filler.length + HEADER_BYTES, Math.floor(capacityBytes(cover) * share));
+    const { pixels } = await hide(cover, filler, { type: TYPE_RANDOM });
+    const result = await extract(pixels);
+    assert.equal(result.type, TYPE_RANDOM);
+    assert.deepEqual(result.bytes, filler);
+  }
+});

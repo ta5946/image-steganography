@@ -1,0 +1,274 @@
+/**
+ * Hiding and extraction with least significant bit (LSB) embedding.
+ *
+ * All functions work on RGBA pixel arrays (Uint8ClampedArray, 4 values per pixel),
+ * without the canvas or the page, so Node can test them.
+ */
+
+import { encrypt, decrypt, shuffleSeed, OVERHEAD_BYTES, WrongPasswordError } from "./crypto.js";
+
+export const SIGNATURE = [0x53, 0x54]; // "ST"
+export const VERSION = 1;
+export const HEADER_BYTES = 8;
+
+export const FLAG_ENCRYPTED = 0b001;
+export const TYPE_TEXT = 0;
+export const TYPE_IMAGE = 1;
+export const TYPE_RANDOM = 2;
+
+/** Raised when a message does not fit into the image. */
+export class CapacityError extends Error {
+  constructor(needed, available) {
+    super(`The message needs ${needed} bytes, but the image holds only ${available}`);
+    this.name = "CapacityError";
+    this.needed = needed;
+    this.available = available;
+  }
+}
+
+/**
+ * Lists the red, green and blue value positions of all fully opaque pixels in scan order.
+ * Semi-transparent pixels are skipped, because the canvas rounds their color values.
+ */
+export function opaqueSlots(pixels) {
+  let opaque = 0;
+  for (let i = 3; i < pixels.length; i += 4) if (pixels[i] === 255) opaque++;
+  const slots = new Uint32Array(opaque * 3);
+  let k = 0;
+  for (let i = 0; i < pixels.length; i += 4) {
+    if (pixels[i + 3] !== 255) continue;
+    slots[k++] = i;
+    slots[k++] = i + 1;
+    slots[k++] = i + 2;
+  }
+  return slots;
+}
+
+/** Number of whole bytes the opaque pixels can hold, header included. */
+export function capacityBytes(pixels) {
+  return Math.floor(opaqueSlots(pixels).length / 8);
+}
+
+/** Number of message bytes that fit after the header and the optional encryption overhead. */
+export function messageCapacity(pixels, { encrypted = false } = {}) {
+  return Math.max(0, capacityBytes(pixels) - HEADER_BYTES - (encrypted ? OVERHEAD_BYTES : 0));
+}
+
+/** Builds the 8 byte header: signature, version, flags and the payload length in bytes. */
+export function buildHeader(flags, length) {
+  const header = new Uint8Array(HEADER_BYTES);
+  header.set(SIGNATURE, 0);
+  header[2] = VERSION;
+  header[3] = flags;
+  new DataView(header.buffer).setUint32(4, length);
+  return header;
+}
+
+/** Parses a header, or returns null when the signature or version does not match. */
+export function parseHeader(bytes) {
+  if (bytes.length < HEADER_BYTES) return null;
+  if (bytes[0] !== SIGNATURE[0] || bytes[1] !== SIGNATURE[1] || bytes[2] !== VERSION) return null;
+  const flags = bytes[3];
+  return {
+    encrypted: (flags & FLAG_ENCRYPTED) !== 0,
+    type: (flags >> 1) & 0b11,
+    length: new DataView(bytes.buffer, bytes.byteOffset, HEADER_BYTES).getUint32(4),
+  };
+}
+
+/** Combines the encryption flag and payload type into one flags byte. */
+export function makeFlags({ encrypted = false, type = TYPE_TEXT } = {}) {
+  return (encrypted ? FLAG_ENCRYPTED : 0) | (type << 1);
+}
+
+/** Small seeded random generator (sfc32), so the same password gives the same shuffle. */
+export function seededRandom([a, b, c, d]) {
+  return function next() {
+    a |= 0; b |= 0; c |= 0; d |= 0;
+    const t = (((a + b) | 0) + d) | 0;
+    d = (d + 1) | 0;
+    a = b ^ (b >>> 9);
+    b = (c + (c << 3)) | 0;
+    c = (c << 21) | (c >>> 11);
+    c = (c + t) | 0;
+    return (t >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * Hands out value positions in a random order chosen by a seed,
+ * with a partial Fisher-Yates shuffle that only shuffles as far as needed.
+ */
+export class ShuffledOrder {
+  constructor(slots, seed) {
+    this.slots = Uint32Array.from(slots);
+    this.random = seededRandom(seed);
+    this.used = 0;
+  }
+
+  /** Returns the next n positions. */
+  take(n) {
+    const { slots } = this;
+    const end = Math.min(slots.length, this.used + n);
+    for (let i = this.used; i < end; i++) {
+      const j = i + Math.floor(this.random() * (slots.length - i));
+      const tmp = slots[i];
+      slots[i] = slots[j];
+      slots[j] = tmp;
+    }
+    const out = slots.slice(this.used, end);
+    this.used = end;
+    return out;
+  }
+}
+
+/** Hands out value positions in scan order. */
+export class SequentialOrder {
+  constructor(slots) {
+    this.slots = slots;
+    this.used = 0;
+  }
+
+  /** Returns the next n positions. */
+  take(n) {
+    const out = this.slots.subarray(this.used, Math.min(this.slots.length, this.used + n));
+    this.used += out.length;
+    return out;
+  }
+}
+
+/**
+ * Writes bytes into the given positions, most significant bit first.
+ * With matching, a value that needs a different last bit moves by ±1 at random,
+ * instead of having its last bit replaced. Returns the number of changed values.
+ */
+export function writeBits(pixels, positions, bytes, { matching = false, random = Math.random, plane = 0 } = {}) {
+  const mask = 1 << plane;
+  let changed = 0;
+  for (let k = 0; k < bytes.length * 8; k++) {
+    const bit = (bytes[k >> 3] >> (7 - (k & 7))) & 1;
+    const index = positions[k];
+    const value = pixels[index];
+    if (((value & mask) !== 0 ? 1 : 0) === bit) continue;
+    if (matching && plane === 0) {
+      if (value === 0) pixels[index] = 1;
+      else if (value === 255) pixels[index] = 254;
+      else pixels[index] = value + (random() < 0.5 ? -1 : 1);
+    } else {
+      pixels[index] = value ^ mask;
+    }
+    changed++;
+  }
+  return changed;
+}
+
+/** Reads n bytes from the given positions, most significant bit first. */
+export function readBytes(pixels, positions, n, { plane = 0 } = {}) {
+  const out = new Uint8Array(n);
+  for (let k = 0; k < n * 8; k++) {
+    const bit = (pixels[positions[k]] >> plane) & 1;
+    out[k >> 3] |= bit << (7 - (k & 7));
+  }
+  return out;
+}
+
+/** Turns text into UTF-8 bytes. */
+export function textToBytes(text) {
+  return new TextEncoder().encode(text);
+}
+
+/** Turns UTF-8 bytes into text, or returns null when the bytes are not valid UTF-8. */
+export function bytesToText(bytes) {
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Hides a payload in a copy of the pixels and returns the stego pixels.
+ *
+ * With a password the payload is encrypted first. Randomized embedding needs a password,
+ * which then also chooses the order of the positions. Matching selects LSB matching.
+ */
+export async function hide(pixels, payload, {
+  type = TYPE_TEXT, password = "", randomized = false, matching = false, iterations, random,
+} = {}) {
+  if (randomized && !password) throw new Error("Randomized embedding needs a password");
+  const encrypted = password !== "";
+  const body = encrypted ? await encrypt(payload, password, iterations) : payload;
+  const bytes = new Uint8Array(HEADER_BYTES + body.length);
+  bytes.set(buildHeader(makeFlags({ encrypted, type }), body.length), 0);
+  bytes.set(body, HEADER_BYTES);
+
+  const slots = opaqueSlots(pixels);
+  const available = Math.floor(slots.length / 8);
+  if (bytes.length > available) throw new CapacityError(bytes.length, available);
+
+  const order = randomized
+    ? new ShuffledOrder(slots, await shuffleSeed(password, iterations))
+    : new SequentialOrder(slots);
+  const out = new Uint8ClampedArray(pixels);
+  const changed = writeBits(out, order.take(bytes.length * 8), bytes, { matching, random });
+  return { pixels: out, bytesWritten: bytes.length, changed };
+}
+
+/** Reads a header and payload from an order of positions, or returns null without a valid header. */
+function readFrom(pixels, order, capacity) {
+  const header = parseHeader(readBytes(pixels, order.take(HEADER_BYTES * 8), HEADER_BYTES));
+  if (!header || header.length === 0 || header.length > capacity - HEADER_BYTES) return null;
+  return { ...header, body: readBytes(pixels, order.take(header.length * 8), header.length) };
+}
+
+/**
+ * Extracts a hidden payload.
+ *
+ * Returns an object whose status is one of:
+ * - "message": found, with type, encrypted, randomized, bytes and text (for text payloads),
+ * - "no_message": no valid header,
+ * - "needs_password": an encrypted message without a password,
+ * - "wrong_password": decryption failed.
+ */
+export async function extract(pixels, { password = "", iterations } = {}) {
+  const slots = opaqueSlots(pixels);
+  const capacity = Math.floor(slots.length / 8);
+
+  let found = readFrom(pixels, new SequentialOrder(slots), capacity);
+  let randomized = false;
+  if (!found && password) {
+    found = readFrom(pixels, new ShuffledOrder(slots, await shuffleSeed(password, iterations)), capacity);
+    randomized = found !== null;
+  }
+  if (!found) return { status: "no_message" };
+
+  let bytes = found.body;
+  if (found.encrypted) {
+    if (!password) return { status: "needs_password", length: found.length };
+    try {
+      bytes = await decrypt(found.body, password, iterations);
+    } catch (error) {
+      if (error instanceof WrongPasswordError) return { status: "wrong_password" };
+      throw error;
+    }
+  }
+
+  const result = { status: "message", type: found.type, encrypted: found.encrypted, randomized, bytes };
+  if (found.type === TYPE_TEXT) {
+    result.text = bytesToText(bytes);
+    if (result.text === null) return { status: "no_message" };
+  }
+  return result;
+}
+
+/**
+ * Makes random bytes that fill the given share of the capacity, header included,
+ * and the encryption overhead too when the filler will be encrypted.
+ */
+export function randomFiller(pixels, share, { encrypted = false } = {}) {
+  const overhead = HEADER_BYTES + (encrypted ? OVERHEAD_BYTES : 0);
+  const size = Math.max(1, Math.floor(capacityBytes(pixels) * share) - overhead);
+  const bytes = new Uint8Array(size);
+  for (let i = 0; i < size; i += 65536) crypto.getRandomValues(bytes.subarray(i, Math.min(size, i + 65536)));
+  return bytes;
+}
