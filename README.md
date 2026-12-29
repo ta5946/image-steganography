@@ -4,7 +4,7 @@ A small web demo of **image steganography**, the practice of hiding a message in
 
 The demo hides a short, optionally encrypted message in an image, extracts it again, shows that the change is invisible to the human eye, and then detects it with a statistical attack.
 
-**Status:** planning, no code yet.
+**Status:** the core demo works and runs at [ta5946.github.io/image-steganography](https://ta5946.github.io/image-steganography/), and we are adding the optional features.
 
 ## How it works
 
@@ -45,6 +45,23 @@ The first version covers the core features, which together show hiding, encrypti
 - **[Feature specification](docs/features.md).** What the demo does: the core, optional and out of scope features.
 - **[Technical specification](docs/technical.md).** How we build it: the embedding, header, encryption, attacks, repository layout and supported browsers.
 - **[Style specification](docs/style.md).** How it looks: the screen layouts in [docs/layouts](docs/layouts), the theme and its backup.
+
+## Development
+
+The page needs no build step, but JavaScript modules do not load from a file opened directly, so we serve the folder locally:
+
+```
+python -m http.server 8123
+```
+
+The unit tests need Node 22 or newer and no packages. The browser tests need Playwright, which downloads its browsers once:
+
+```
+npm test
+npm install
+npx playwright install
+npm run test:e2e
+```
 
 ## Team
 

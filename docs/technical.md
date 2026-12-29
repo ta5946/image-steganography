@@ -13,14 +13,14 @@ We embed the message with least significant bit (LSB) replacement, the simplest 
 - **Text.** We encode the message as UTF-8, so letters such as *č* and *ą* survive, and show the decoded message as plain text, never as HTML.
 - **Output.** The stego image is always a PNG.
 
-The message starts with a **header** of about 8 bytes, which tells the Extract tab what follows:
+The message starts with a **header** of 8 bytes, which tells the Extract tab what follows:
 
 | Field | Purpose |
 |---|---|
-| Signature | A few fixed bytes that mark an image made by our demo |
-| Version | The format version, so the format can change later |
-| Flags | Whether the message is encrypted, and whether it is text or an image |
-| Length | The length of the message in bytes |
+| Signature | 2 bytes, the letters *ST*, which mark an image made by our demo |
+| Version | 1 byte, currently 1, so the format can change later |
+| Flags | 1 byte: bit 0 says whether the message is encrypted, and bits 1 and 2 give the type, which is text, an image or random filler |
+| Length | 4 bytes, the length of the message in bytes |
 
 With the flags, the Extract tab can tell *no hidden message*, *wrong password* and *this message needs a password* apart. A missing signature, a length of 0 or a length above the capacity all mean that there is no message. We store no file name, timestamp or checksum, because the encryption already detects a wrong password.
 
@@ -46,8 +46,8 @@ The capacity check counts only the opaque pixels and includes the header and the
 ## Measures and attacks
 
 - **MSE and PSNR.** We compute the mean squared error (MSE) over the red, green and blue values and the peak signal-to-noise ratio (PSNR) with a maximum value of 255. Identical images give an MSE of 0, which we show as a PSNR of ∞.
-- **Chi-square attack.** We follow Westfeld and Pfitzmann: one histogram pooled over the red, green and blue values, the pairs of values 2k and 2k + 1, and pairs with very small expected counts left out. We test growing portions of the image in steps of 1%, in scan order, because Eve cannot know the embedding order. We implement the chi-square probability ourselves and test it against values from SciPy.
-- **Verdict.** The verdict line reads the curve with fixed thresholds, which we check on all clean demo images, so they give no false alarms. Randomized embedding gives a curve without a drop, and the verdict says so.
+- **Chi-square attack.** We follow Westfeld and Pfitzmann: one histogram pooled over the red, green and blue values, the pairs of values 2k and 2k + 1, and pairs with an expected count below 5 left out. We test growing portions of the image in steps of 1%, in scan order, because Eve cannot know the embedding order. We implement the chi-square probability ourselves and test it against values from SciPy.
+- **Verdict.** The image is suspicious when the mean probability of the first 10 steps of the growing curve is at least 0.2. Clean demo images stay below 0.05, while half the capacity in scan order stays above 0.25. To find where the data ends, we also test each 1% of the image on its own and take the end of the run of steps with a probability of at least 0.2 from the start, forgiving a single clean step. The growing curve alone would overshoot the end, because a portion that mixes embedded and clean values still looks embedded for a while. Randomized embedding gives a curve without a drop, and the verdict says that this attack cannot catch it.
 - **Plots.** We draw the plots as SVG, which stays sharp on a projector.
 
 For the optional features:
@@ -69,12 +69,13 @@ src/                  all code
   crypto.js           AES encryption
   analysis.js         MSE, PSNR, LSB plane and chi-square attack
   style.css           theme
-  tabs/               hide.js, extract.js and analyze.js
+  tabs/               hide.js, extract.js, analyze.js and shared helpers in common.js
 assets/images/        demo images
 docs/                 specifications and layouts
-tests/                test_stego.js, test_crypto.js and test_analysis.js
+tests/                test_*.js unit tests, helpers.js and a small PNG reader
 tests/e2e/            browser tests
-package.json          test commands
+playwright.config.js  browser test setup
+package.json          test commands, with Playwright as the only development dependency
 README.md
 LICENSE
 cryptography-and-security-projects-2026-27.pdf   the course's list of projects
@@ -83,8 +84,8 @@ cryptography-and-security-projects-2026-27.pdf   the course's list of projects
 - **Plain JavaScript.** We use JavaScript modules without a framework or a build step, so GitHub Pages serves the files as they are.
 - **Pure modules.** The modules `stego.js`, `crypto.js` and `analysis.js` work only on pixel arrays, without the canvas or the page, so Node can test them. Only `image_io.js` and the tabs touch the page.
 - **Naming.** File names use snake_case, each module has one job and each function has a short doc comment.
-- **Unit tests.** We use the test runner built into Node 22 or newer, with `"test": "node --test \"tests/*.js\""` and `"type": "module"` in `package.json`. The tests cover every module, not only the round trip.
-- **Browser tests.** Playwright, our only development dependency, runs a full round trip in Chromium, Firefox and WebKit.
+- **Unit tests.** We use the test runner built into Node 22 or newer, with `"test": "node --test \"tests/test_*.js\""` and `"type": "module"` in `package.json`. The tests cover every module, not only the round trip, and run the attacks on the PNG demo images.
+- **Browser tests.** Playwright, our only development dependency, runs the three tabs on every demo image in Chromium, Firefox, WebKit and an emulated phone. The browsers download once with `npx playwright install`.
 - **Local server.** Modules do not load from a file opened directly, so we run the page with `python -m http.server`.
 
 ## Browsers and screens
@@ -93,6 +94,6 @@ cryptography-and-security-projects-2026-27.pdf   the course's list of projects
 - **Phones.** After the core works, we support phones, Android and iOS where possible, with Chrome as the recommended browser. Every iOS browser uses the Safari engine, which adds noise to canvas data, so iOS needs extra care.
 - **Screen sizes.** The layout adapts to different screen sizes, which we check in the device mode of the Chrome developer tools.
 
-## Still open
+## Demo images
 
-- **Demo images.** We will choose 5 to 10 standard test images that industry and research use, with licenses that allow them on GitHub. The set includes one image with transparent areas, which shows the skipped pixels, and one with a large flat area, such as a clear sky, which makes the LSB plane and the verdict easy to read.
+We bundle 5 test images from the sample data of scikit-image, which are free to share and give no false alarm in the chi-square attack. The set includes one image with transparent areas, which shows the skipped pixels, and one with a large clear sky. The [list of demo images](../assets/images/README.md) gives their sources and licenses, and explains which popular images we left out and why.
