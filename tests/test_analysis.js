@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   mse, psnr, ssim, lsbPlane, gammaQ, chiSquareSurvival, chiSquareFromHistogram,
-  chiSquareCurve, chiSquareWindows, verdict,
+  chiSquareCurve, chiSquareWindows, verdict, rsAnalysis,
 } from "../src/analysis.js";
 import { hide, randomFiller, textToBytes, TYPE_RANDOM } from "../src/stego.js";
 import { makeCover } from "./helpers.js";
@@ -133,4 +133,14 @@ test("the verdict forgives a single clean step inside the run", () => {
   const windows = [0.99, 0.1, 0.95, 0.01, 0.0].map((probability, i) => ({ portion: (i + 1) / 5, probability }));
   assert.deepEqual(verdict(curve, windows), { suspicious: true, endPortion: 0.6 });
   assert.deepEqual(verdict([{ portion: 1, probability: 0.1 }], windows), { suspicious: false, endPortion: 0 });
+});
+
+test("RS analysis gives no rate for an image without opaque groups", () => {
+  assert.deepEqual(rsAnalysis(new Uint8ClampedArray(64), 4, 4), { rate: 0 });
+});
+
+test("RS analysis stays between 0 and 1", () => {
+  const cover = makeCover(64, 48);
+  const { rate } = rsAnalysis(cover, 64, 48);
+  assert.ok(rate >= 0 && rate <= 1);
 });

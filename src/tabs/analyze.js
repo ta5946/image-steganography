@@ -4,7 +4,7 @@
  */
 
 import { loadImage, drawPixels, formatBytes } from "../image_io.js";
-import { lsbPlane, chiSquareCurve, chiSquareWindows, verdict } from "../analysis.js";
+import { lsbPlane, chiSquareCurve, chiSquareWindows, verdict, rsAnalysis, RS_SUSPICIOUS } from "../analysis.js";
 import { extract, capacityBytes, TYPE_RANDOM } from "../stego.js";
 import { formatNumber } from "./common.js";
 
@@ -95,6 +95,9 @@ export function initAnalyze(app) {
       ? "Solid line: this image. Dashed line: the clean cover from the Hide tab."
       : "Probability that the pairs of values look like embedded data, for the first 1%, 2% and so on of the image.";
 
+    const rs = rsAnalysis(pixels, width, height).rate;
+    const rsPercent = Math.round(rs * 100);
+    $("analyze-rs").textContent = `${rsPercent}% of values`;
     const percent = Math.round(result.endPortion * 100);
     if (result.suspicious) {
       $("analyze-headline").textContent = "Hidden data found";
@@ -103,9 +106,14 @@ export function initAnalyze(app) {
         : `The probability stays high in the first ${percent}% of the image, then it drops: the hidden data ends there.`;
       $("analyze-size").textContent = `about ${formatBytes(Math.round(result.endPortion * capacityBytes(pixels)))}`;
       app.setEveStatus("found data");
+    } else if (rs >= RS_SUSPICIOUS) {
+      $("analyze-headline").textContent = "Hidden data found";
+      $("analyze-explanation").textContent = `The chi-square curve looks natural, but RS analysis estimates that ${rsPercent}% of the values carry hidden bits. The data is spread over the whole image, which points to randomized embedding.`;
+      $("analyze-size").textContent = `about ${formatBytes(Math.round(rs * capacityBytes(pixels)))}`;
+      app.setEveStatus("found data");
     } else {
       $("analyze-headline").textContent = "No sign of hidden data";
-      $("analyze-explanation").textContent = "The pairs of values look natural. A short message, randomized embedding or LSB matching can still hide here, because this attack only catches long messages written in scan order.";
+      $("analyze-explanation").textContent = "The pairs of values look natural and RS analysis finds no flipped bits. A short message or LSB matching can still hide here, because both attacks look for the traces of replaced last bits.";
       $("analyze-size").textContent = "–";
       app.setEveStatus("sees nothing");
     }

@@ -7,7 +7,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
 import { hide, extract, randomFiller, textToBytes, opaqueSlots, TYPE_RANDOM } from "../src/stego.js";
-import { chiSquareCurve, chiSquareWindows, verdict, mse, psnr, ssim } from "../src/analysis.js";
+import { chiSquareCurve, chiSquareWindows, verdict, mse, psnr, ssim, rsAnalysis, RS_SUSPICIOUS } from "../src/analysis.js";
 import { readPng } from "./png.js";
 import { FAST } from "./helpers.js";
 
@@ -48,6 +48,22 @@ for (const name of names) {
     assert.equal(attack(half.pixels).suspicious, false);
     const full = await hide(cover, randomFiller(cover, 1, { encrypted: true }), options);
     assert.equal(attack(full.pixels).suspicious, true);
+  });
+
+  test(`${name}: RS analysis sees no hidden bits in the clean image or after LSB matching`, async () => {
+    assert.ok(rsAnalysis(cover, width, height).rate < RS_SUSPICIOUS / 2);
+    const { pixels } = await hide(cover, randomFiller(cover, 0.5), { type: TYPE_RANDOM, matching: true });
+    assert.ok(rsAnalysis(pixels, width, height).rate < RS_SUSPICIOUS / 2);
+  });
+
+  test(`${name}: RS analysis estimates the share of randomized embedding`, async () => {
+    for (const share of [0.25, 0.5]) {
+      const { pixels } = await hide(cover, randomFiller(cover, share, { encrypted: true }), {
+        type: TYPE_RANDOM, password: "dragon", randomized: true, iterations: FAST,
+      });
+      const { rate } = rsAnalysis(pixels, width, height);
+      assert.ok(Math.abs(rate - share) < 0.1, `estimated ${rate} for ${share}`);
+    }
   });
 
   test(`${name}: a text survives the round trip with a PSNR far above 40 dB`, async () => {

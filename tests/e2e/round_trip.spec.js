@@ -95,7 +95,7 @@ test("transparent pixels of the round rocket are skipped", async ({ page }) => {
   await expect(page.locator("#hide-image-info")).toContainText("transparent pixels skipped");
 });
 
-test("randomized embedding survives the round trip and hides from Eve", async ({ page }) => {
+test("randomized embedding survives the round trip, fools the chi-square attack and RS analysis catches it", async ({ page }) => {
   await page.selectOption("#hide-sample", "hubble_deep_field.jpg");
   await page.fill("#hide-password", "dragon");
   await page.check("#hide-randomized");
@@ -104,7 +104,9 @@ test("randomized embedding survives the round trip and hides from Eve", async ({
   await expect(page.locator("#hide-status")).toContainText("scattered", { timeout: 30_000 });
   await page.click("#tab-analyze");
   await page.click("#analyze-from-hide");
-  await expect(page.locator("#analyze-headline")).toHaveText("No sign of hidden data", { timeout: 30_000 });
+  await expect(page.locator("#analyze-headline")).toHaveText("Hidden data found", { timeout: 30_000 });
+  await expect(page.locator("#analyze-explanation")).toContainText("RS analysis estimates that");
+  await expect(page.locator("#analyze-rs")).toHaveText(/^(4[0-9]|5[0-9])% of values$/);
   await page.click("#tab-hide");
   await page.click("[data-fill='0.5']");
   await page.fill("#hide-message", MESSAGE);
@@ -117,7 +119,7 @@ test("randomized embedding survives the round trip and hides from Eve", async ({
   await expect(page.locator("#extract-message")).toHaveText(MESSAGE);
 });
 
-test("LSB matching survives the round trip and hides from Eve", async ({ page }) => {
+test("LSB matching survives the round trip and fools both attacks", async ({ page }) => {
   await page.selectOption("#hide-sample", "rocket.jpg");
   await page.check("#hide-matching");
   await page.click("[data-fill='0.5']");

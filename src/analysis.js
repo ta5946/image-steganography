@@ -226,3 +226,89 @@ export function verdict(curve, windows) {
   }
   return { suspicious: true, endPortion: windows[last].portion };
 }
+
+/** Share of values with hidden bits above which RS analysis counts an image as suspicious. */
+export const RS_SUSPICIOUS = 0.1;
+
+/** Smoothness of a group of values: the sum of absolute differences between neighbors. */
+function smoothness(group) {
+  let sum = 0;
+  for (let i = 1; i < group.length; i++) sum += Math.abs(group[i] - group[i - 1]);
+  return sum;
+}
+
+/** Flips value pairs 2k ↔ 2k + 1 (sign 1) or 2k - 1 ↔ 2k (sign -1), clamped to 0 to 255. */
+function flip(value, sign) {
+  if (sign === 1) return value ^ 1;
+  const flipped = value % 2 === 0 ? value - 1 : value + 1;
+  return Math.min(255, Math.max(0, flipped));
+}
+
+/**
+ * Counts regular and singular groups for the mask [0, 1, 1, 0] with the given sign.
+ * A group is regular when flipping makes it less smooth, and singular when it makes it smoother.
+ */
+function countGroups(groups, sign, flipAll) {
+  let regular = 0;
+  let singular = 0;
+  const mask = [0, sign, sign, 0];
+  const original = new Array(4);
+  const flipped = new Array(4);
+  for (const group of groups) {
+    for (let i = 0; i < 4; i++) {
+      original[i] = flipAll ? group[i] ^ 1 : group[i];
+      flipped[i] = mask[i] ? flip(original[i], mask[i]) : original[i];
+    }
+    const before = smoothness(original);
+    const after = smoothness(flipped);
+    if (after > before) regular++;
+    else if (after < before) singular++;
+  }
+  return { regular: regular / groups.length, singular: singular / groups.length };
+}
+
+/**
+ * RS analysis of Fridrich, Goljan and Du. It splits each color channel into groups of 4
+ * horizontally neighboring opaque pixels and compares how flipping the last bits changes
+ * their smoothness. LSB embedding makes the regular and singular groups of the two masks
+ * drift apart in a known way, which gives an estimate of the share of values that carry
+ * hidden bits, wherever in the image they are. Returns that share from 0 to 1.
+ */
+export function rsAnalysis(pixels, width, height) {
+  const groups = [];
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x + 4 <= width; x += 4) {
+      const base = (y * width + x) * 4;
+      let opaque = true;
+      for (let i = 0; i < 4; i++) if (pixels[base + i * 4 + 3] !== 255) opaque = false;
+      if (!opaque) continue;
+      for (let c = 0; c < 3; c++) {
+        groups.push([pixels[base + c], pixels[base + 4 + c], pixels[base + 8 + c], pixels[base + 12 + c]]);
+      }
+    }
+  }
+  if (!groups.length) return { rate: 0 };
+
+  const m = countGroups(groups, 1, false);
+  const minus = countGroups(groups, -1, false);
+  const m1 = countGroups(groups, 1, true);
+  const minus1 = countGroups(groups, -1, true);
+  const d0 = m.regular - m.singular;
+  const d1 = m1.regular - m1.singular;
+  const e0 = minus.regular - minus.singular;
+  const e1 = minus1.regular - minus1.singular;
+
+  const a = 2 * (d1 + d0);
+  const b = e0 - e1 - d1 - 3 * d0;
+  const c = d0 - e0;
+  let x;
+  if (Math.abs(a) < 1e-12) {
+    x = Math.abs(b) < 1e-12 ? 0 : -c / b;
+  } else {
+    const discriminant = Math.max(0, b * b - 4 * a * c);
+    const roots = [(-b + Math.sqrt(discriminant)) / (2 * a), (-b - Math.sqrt(discriminant)) / (2 * a)];
+    x = Math.abs(roots[0]) < Math.abs(roots[1]) ? roots[0] : roots[1];
+  }
+  const rate = x / (x - 0.5);
+  return { rate: Math.min(1, Math.max(0, rate)), regular: m.regular, singular: m.singular };
+}
