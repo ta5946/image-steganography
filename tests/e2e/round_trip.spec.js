@@ -93,3 +93,45 @@ test("transparent pixels of the round rocket are skipped", async ({ page }) => {
   await page.selectOption("#hide-sample", "rocket_round.png");
   await expect(page.locator("#hide-image-info")).toContainText("transparent pixels skipped");
 });
+
+test("randomized embedding survives the round trip and hides from Eve", async ({ page }) => {
+  await page.selectOption("#hide-sample", "hubble_deep_field.jpg");
+  await page.fill("#hide-password", "dragon");
+  await page.check("#hide-randomized");
+  await page.click("[data-fill='0.5']");
+  await page.click("#hide-button");
+  await expect(page.locator("#hide-status")).toContainText("scattered", { timeout: 30_000 });
+  await page.click("#tab-analyze");
+  await page.click("#analyze-from-hide");
+  await expect(page.locator("#analyze-headline")).toHaveText("No sign of hidden data", { timeout: 30_000 });
+  await page.click("#tab-hide");
+  await page.click("[data-fill='0.5']");
+  await page.fill("#hide-message", MESSAGE);
+  await page.click("#hide-button");
+  await expect(page.locator("#hide-status")).toContainText("scattered", { timeout: 30_000 });
+  await page.click("#tab-extract");
+  await page.click("#extract-from-hide");
+  expect(await extractWith(page, "")).toBe("Nothing found");
+  expect(await extractWith(page, "dragon")).toBe("Found · decrypted · scattered");
+  await expect(page.locator("#extract-message")).toHaveText(MESSAGE);
+});
+
+test("LSB matching survives the round trip and hides from Eve", async ({ page }) => {
+  await page.selectOption("#hide-sample", "rocket.jpg");
+  await page.check("#hide-matching");
+  await page.click("[data-fill='0.5']");
+  await page.click("#hide-button");
+  await expect(page.locator("#hide-status")).toContainText("LSB matching", { timeout: 30_000 });
+  await page.click("#tab-analyze");
+  await page.click("#analyze-from-hide");
+  await expect(page.locator("#analyze-headline")).toHaveText("No sign of hidden data", { timeout: 30_000 });
+  await page.click("#tab-extract");
+  await page.click("#extract-from-hide");
+  expect(await extractWith(page, "")).toBe("Found · random data");
+});
+
+test("scattering needs a password", async ({ page }) => {
+  await expect(page.locator("#hide-randomized")).toBeDisabled();
+  await page.fill("#hide-password", "dragon");
+  await expect(page.locator("#hide-randomized")).toBeEnabled();
+});

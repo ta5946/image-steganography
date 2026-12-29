@@ -76,7 +76,10 @@
           <h2>Password, optional</h2>
           <input type="password" id="hide-password" autocomplete="new-password" placeholder="No password">
           <p class="note">Encrypts the message with AES first.</p>
-          <div class="options" id="hide-options"></div>
+          <div class="options" id="hide-options">
+            <label title="The password chooses where the bits go, which hides them from the chi-square attack"><input type="checkbox" id="hide-randomized" disabled> Scatter with the password</label>
+            <label title="Changes values by ±1 instead of replacing their last bit, which also fools the chi-square attack"><input type="checkbox" id="hide-matching"> Change values by ±1 (LSB matching)</label>
+          </div>
         </div>
 
         <div class="card step" id="step-hide">

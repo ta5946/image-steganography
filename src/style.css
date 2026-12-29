@@ -209,6 +209,8 @@ main { flex: 1; padding: var(--gap) var(--page); }
 .filler button[aria-pressed="true"] { background: var(--text); color: var(--panel); }
 .options { display: grid; gap: 6px; font-size: 13px; }
 .options label { display: flex; gap: 8px; align-items: center; cursor: pointer; }
+.options label:has(input:disabled) { opacity: 0.45; cursor: not-allowed; }
+.options input { accent-color: var(--text); margin: 0; }
 
 .drop {
   position: relative;

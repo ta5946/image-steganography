@@ -72,6 +72,9 @@ export function initHide(app, samples) {
 
   /** Updates the capacity line, the active step and the Hide button. */
   function update() {
+    const scatter = $("hide-randomized");
+    scatter.disabled = !password.value;
+    if (!password.value) scatter.checked = false;
     const hasPayload = filler > 0 || message.value.length > 0;
     const capacityLine = $("hide-capacity");
     capacityLine.classList.remove("error");
@@ -131,7 +134,8 @@ export function initHide(app, samples) {
       downloadUrl = URL.createObjectURL(blob);
       $("hide-download").disabled = false;
       status.className = "status ok";
-      status.textContent = `Hidden ${formatBytes(result.bytesWritten)}${encrypted ? ", encrypted" : ""}.`;
+      const notes = [encrypted && "encrypted", randomized && "scattered", matching && "with LSB matching"].filter(Boolean);
+      status.textContent = `Hidden ${formatBytes(result.bytesWritten)}${notes.length ? `, ${notes.join(", ")}` : ""}.`;
       app.publishStego({
         blob, width: cover.width, height: cover.height,
         pixels: result.pixels, coverPixels: cover.pixels, sizeText: formatBytes(blob.size),
