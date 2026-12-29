@@ -21,10 +21,10 @@ The PSNR value is theoretical rather than measured: on average half of the LSBs 
 
 ## Plan
 
-1. **Hide and extract.** We embed a text message in the LSBs and read it back. We store the message length in the first 32 bits, so extraction knows when to stop. We use PNG images, because lossy JPEG compression would destroy the hidden bits. We embed only in fully opaque pixels, because the browser canvas rounds the color values of transparent pixels, which would destroy the hidden bits as well. The message is plain text, preferably funny, such as *"The cake is a lie."*.
+1. **Hide and extract.** We embed a text message in the LSBs and read it back. We store the message length in the first 32 bits, so extraction knows when to stop. The stego image is always a PNG, because lossy JPEG compression would destroy the hidden bits, while the cover image can also be a JPEG. We embed only in fully opaque pixels, because the browser canvas rounds the color values of transparent pixels, which would destroy the hidden bits as well. The message is plain text, preferably funny, such as *"The cake is a lie."*.
 2. **Encrypt.** If the user enters a password, we encrypt the message with the Advanced Encryption Standard (AES) before embedding it, using the Web Crypto API that is built into every modern browser, so no extra library is needed. Steganography hides that a message exists, while encryption hides what it says. An encrypted message is therefore unreadable without the password, but the attack in step 4 still detects it.
 3. **Show it is invisible.** We place the original and the stego image side by side, where they look identical. We back this with two standard measures: the MSE, which is the average squared difference between the pixel values of the two images, and the PSNR, which compares that error with the largest possible pixel value on a logarithmic scale in decibels. A PSNR above about 40 dB is commonly considered invisible. An amplified view of the LSB plane then makes the hidden data visible where the eye cannot see it.
-4. **Attack.** We run the **chi-square attack**, which detects LSB embedding statistically. Embedding makes the counts of each pair of values, such as 154 and 155, nearly equal, which rarely happens in natural images. A single test over the whole image would miss a short message, because the few changed values disappear among millions of unchanged ones. We therefore test growing portions from the start of the image, the first 1%, the first 2% and so on, as in the original attack. The demo plots the detection probability against the tested portion, which stays high where the message sits and drops where it ends, compared with a low curve for the clean image. Our short message fills only about 60 pixels, while 1% of a 1,000 × 1,000 image is already 10,000, so for the attack demo we hide a long text, such as a book chapter of about 75 KB, which fills about a fifth of the image.
+4. **Attack.** We run the **chi-square attack**, which detects LSB embedding statistically. Embedding makes the counts of each pair of values, such as 154 and 155, nearly equal, which rarely happens in natural images. A single test over the whole image would miss a short message, because the few changed values disappear among millions of unchanged ones. We therefore test growing portions from the start of the image, the first 1%, the first 2% and so on, as in the original attack. The demo plots the detection probability against the tested portion, which stays high where the message sits and drops where it ends, compared with a low curve for the clean image. Our short message fills only about 60 pixels, while 1% of a 1,000 × 1,000 image is already 10,000, so for the attack demo we fill 25% to 100% of the image with random looking data, using the fill buttons of the Hide tab.
 
 ## Web UI
 
@@ -32,26 +32,17 @@ The demo is a static web page hosted on GitHub Pages. GitHub Pages serves only s
 
 | Tab | You give it | You get back |
 |---|---|---|
-| **Hide** | A PNG image, a message and an optional password | The stego image to download |
+| **Hide** | A PNG or JPEG image, a message and an optional password | The stego image to download, side by side with the original, with MSE and PSNR |
 | **Extract** | A stego image and the password, if one was used | The hidden message |
-| **Analyze** | The original and stego image from the Hide tab, or one uploaded image for the chi-square attack alone | MSE, PSNR, the LSB plane view and the chi-square detection plot |
+| **Analyze** | The stego image from the Hide tab, or an uploaded image | The LSB plane view, the chi-square detection plot and a verdict |
 
 ## Scope
 
-The first version covers the simple and medium features, which together already show hiding, encryption, invisibility and detection:
+The first version covers the core features, which together show hiding, encryption, invisibility and detection. Optional features, such as randomized embedding, LSB matching and the false steganography of Ogiela and Koptyra, follow if time allows. The full list of core, optional and out of scope features is in the [feature specification](docs/features.md).
 
-- **Hide and extract.** Sequential LSB embedding of a text message with a length header, in the opaque pixels of PNG images.
-- **Encryption.** Optional AES encryption of the message with a password.
-- **Invisibility.** The side-by-side view, MSE, PSNR and the LSB plane view.
-- **Attack.** The chi-square detection plot over growing portions of the image, for the clean and the stego image.
-- **Simple flow.** The Analyze tab reuses the images from the Hide tab, so the live demo runs as hide, then analyze.
-Later expansions, if time allows:
+## Docs
 
-- **Randomized embedding.** Embedding at pixel positions chosen from a password, which is harder for the chi-square attack to detect, compared with sequential embedding.
-- **Image in image.** Hiding a whole image inside another, as in the *Hiding an image inside another* reference.
-- **Other attacks.** Stronger steganalysis methods such as RS analysis.
-- **JPEG support.** Embedding in JPEG images, which needs a different method than LSB.
-- **Visual polish.** A nicer design once everything works.
+- **[Feature specification](docs/features.md).** What the demo does: the core, optional and out of scope features.
 
 ## Team
 
