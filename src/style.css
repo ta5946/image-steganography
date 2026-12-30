@@ -313,9 +313,7 @@ td:first-child { font-weight: 500; }
 .facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
 .facts.four { grid-template-columns: repeat(4, 1fr); }
 .part { margin: 8px 0 -6px; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; }
-.facts.four { border-top: 1px solid var(--line); padding-top: 10px; }
-.facts.four .fact { border-top: none; padding-top: 0; }
-.fact { border-top: 1px solid var(--line); padding-top: 10px; }
+.facts { border-top: 1px solid var(--line); padding-top: 10px; }
 
 .site-footer {
   display: flex;
