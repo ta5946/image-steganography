@@ -19,8 +19,10 @@ export function initHide(app, samples) {
   const decoy = $("hide-decoy");
   const useDecoy = $("hide-use-decoy");
   const password = $("hide-password");
-  const scatter = $("hide-randomized");
-  const matching = $("hide-matching");
+  const orderButtons = [...document.querySelectorAll("[data-order]")];
+  const changeButtons = [...document.querySelectorAll("[data-change]")];
+  const scatterButton = document.querySelector("[data-order='scattered']");
+  const matchingButton = document.querySelector("[data-change='matching']");
   const button = $("hide-button");
   const status = $("hide-status");
   const fillButtons = [...document.querySelectorAll("[data-fill]")];
@@ -30,6 +32,8 @@ export function initHide(app, samples) {
   let capacity = 0;
   let mode = "text";
   let filler = 0;
+  let scattered = false;
+  let matching = false;
   let secret = null;
   let downloadUrl = null;
 
@@ -144,13 +148,15 @@ export function initHide(app, samples) {
 
     const imageMode = mode === "image";
     password.disabled = imageMode;
-    scatter.disabled = !password.value || decoyMode() || imageMode;
-    if (scatter.disabled) scatter.checked = false;
-    matching.disabled = decoyMode() || imageMode;
-    if (matching.disabled) matching.checked = false;
-    $("hide-password-note").textContent = imageMode
-      ? "Image in image works without a password."
-      : "Encrypts the message with AES first.";
+    scatterButton.disabled = !password.value || decoyMode() || imageMode;
+    if (scatterButton.disabled) scattered = false;
+    matchingButton.disabled = decoyMode() || imageMode;
+    if (matchingButton.disabled) matching = false;
+    for (const button of orderButtons) button.setAttribute("aria-pressed", String((button.dataset.order === "scattered") === scattered));
+    for (const button of changeButtons) button.setAttribute("aria-pressed", String((button.dataset.change === "matching") === matching));
+    $("hide-password-note").textContent = imageMode ? "Image in image works without a password."
+      : decoyMode() ? "Encrypts the real message with AES first."
+        : "Encrypts the message with AES first, and lets you scatter it.";
 
     const active = !cover ? "step-image" : waiting ? "step-message" : "step-hide";
     for (const step of document.querySelectorAll(".step")) step.classList.toggle("active", step.id === active);
@@ -184,7 +190,7 @@ export function initHide(app, samples) {
     const payload = mode === "random" ? randomFiller(cover.pixels, filler, { encrypted }) : textToBytes(message.value);
     return hide(cover.pixels, payload, {
       type: mode === "random" ? TYPE_RANDOM : TYPE_TEXT,
-      password: password.value, randomized: scatter.checked, matching: matching.checked,
+      password: password.value, randomized: scattered, matching,
     });
   }
 
@@ -205,7 +211,7 @@ export function initHide(app, samples) {
       downloadUrl = URL.createObjectURL(blob);
       $("hide-download").disabled = false;
       const notes = [
-        password.value && mode !== "image" && "encrypted", scatter.checked && "scattered", matching.checked && "with LSB matching",
+        password.value && mode !== "image" && "encrypted", scattered && "scattered", matching && "with LSB matching",
         decoyMode() && "behind a decoy", mode === "image" && "as an image",
       ].filter(Boolean);
       status.className = "status ok";
@@ -256,7 +262,12 @@ export function initHide(app, samples) {
     resetResult();
     update();
   });
-  $("hide-options").addEventListener("change", () => { resetResult(); update(); });
+  for (const button of orderButtons) {
+    button.addEventListener("click", () => { scattered = button.dataset.order === "scattered"; resetResult(); update(); });
+  }
+  for (const button of changeButtons) {
+    button.addEventListener("click", () => { matching = button.dataset.change === "matching"; resetResult(); update(); });
+  }
   button.addEventListener("click", run);
   $("hide-download").addEventListener("click", () => {
     const link = document.createElement("a");

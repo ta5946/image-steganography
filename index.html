@@ -74,11 +74,8 @@
           </div>
           <div class="mode" data-for="random" hidden>
             <p class="note">Random data looks like an encrypted message, which shows the chi-square attack best. Fill:</p>
-            <div class="row">
-              <button class="small" data-fill="0.25">25%</button>
-              <button class="small" data-fill="0.5">50%</button>
-              <button class="small" data-fill="0.75">75%</button>
-              <button class="small" data-fill="1">100%</button>
+            <div class="segmented equal" role="group" aria-label="Share of the capacity">
+              <button data-fill="0.25" aria-pressed="false">25%</button><button data-fill="0.5" aria-pressed="false">50%</button><button data-fill="0.75" aria-pressed="false">75%</button><button data-fill="1" aria-pressed="false">100%</button>
             </div>
           </div>
           <div class="mode" data-for="image" hidden>
@@ -93,10 +90,18 @@
           <span class="label">Step 3</span>
           <h2>Password, optional</h2>
           <input type="password" id="hide-password" autocomplete="new-password" placeholder="No password">
-          <p class="note" id="hide-password-note">Encrypts the message with AES first.</p>
-          <div class="options" id="hide-options">
-            <label title="The password chooses where the bits go, which hides them from the chi-square attack"><input type="checkbox" id="hide-randomized" disabled> Scatter with the password</label>
-            <label title="Changes values by ±1 instead of replacing their last bit, which also fools the chi-square attack"><input type="checkbox" id="hide-matching"> Change values by ±1 (LSB matching)</label>
+          <p class="note" id="hide-password-note">Encrypts the message with AES first, and lets you scatter it.</p>
+          <div class="choice">
+            <span class="label">Order</span>
+            <div class="segmented" role="group" aria-label="Order of the bits">
+              <button data-order="sequential" aria-pressed="true" title="Row by row from the top left">Sequential</button><button data-order="scattered" aria-pressed="false" title="The password chooses where the bits go, which hides them from the chi-square attack" disabled>Scattered</button>
+            </div>
+          </div>
+          <div class="choice">
+            <span class="label">Change</span>
+            <div class="segmented" role="group" aria-label="How a value changes">
+              <button data-change="replace" aria-pressed="true" title="Sets the last bit, so an even value goes up and an odd one down">Replace last bit</button><button data-change="matching" aria-pressed="false" title="Changes the value by ±1 at random, which also fools the chi-square attack">±1 (LSB matching)</button>
+            </div>
           </div>
         </div>
 
@@ -120,13 +125,12 @@
         </figure>
         <div class="metrics">
           <h2>Can you tell?</h2>
-          <div class="metric"><span class="label">MSE</span><span class="value" id="hide-mse">–</span></div>
-          <div class="metric"><span class="label">PSNR</span><span class="value" id="hide-psnr">–</span></div>
-          <div class="metric"><span class="label">SSIM</span><span class="value" id="hide-ssim">–</span></div>
-          <p class="note">A PSNR above 40 dB is commonly considered invisible to the eye. An SSIM of 1 means the same structure.</p>
+          <div class="metric"><span class="label">MSE</span><span class="value" id="hide-mse">–</span><p class="note">Mean squared error, the average squared change of a color value. 0 means identical.</p></div>
+          <div class="metric"><span class="label">PSNR</span><span class="value" id="hide-psnr">–</span><p class="note">Peak signal-to-noise ratio. Above 40 dB, the eye cannot tell the difference.</p></div>
+          <div class="metric"><span class="label">SSIM</span><span class="value" id="hide-ssim">–</span><p class="note">Structural similarity of edges and textures. 1 means the same structure.</p></div>
           <div class="spacer"></div>
           <button id="hide-download" disabled>Download stego PNG</button>
-          <p class="note">Send it as a file or document, not as a photo, because messaging apps recompress photos and destroy the message.</p>
+          <p class="note caution">Send it as a file, not as a photo. Messaging apps recompress photos, which destroys the message.</p>
         </div>
       </div>
     </section>
@@ -188,13 +192,14 @@
           </div>
         </div>
         <canvas id="analyze-lsb" class="preview wide pixelated"></canvas>
-        <p class="note">Shapes stay visible in a natural image. Hidden data turns them into uniform noise.</p>
+        <p class="note">Shapes stay visible in a natural image. Hidden data turns them into uniform noise. The 1st bit is where plain hiding writes, the 2nd bit is where the decoy mode hides the real message.</p>
       </div>
 
       <div class="card">
         <h2>3. Chi-square over growing portions</h2>
         <div id="analyze-plot" class="plot"></div>
         <p class="note" id="analyze-legend"></p>
+        <p class="note">Each point tests the image from the top down to that share. Near 1, pairs of values such as 100 and 101 appear almost equally often, a sign of hidden data. Near 0, the image looks natural.</p>
       </div>
 
       <div class="card verdict">
@@ -203,9 +208,9 @@
         <p id="analyze-explanation" class="note"></p>
         <div class="spacer"></div>
         <div class="facts">
-          <div class="fact"><span class="label">Estimated size</span><span class="value" id="analyze-size">–</span></div>
-          <div class="fact"><span class="label">RS analysis</span><span class="value" id="analyze-rs">–</span></div>
-          <div class="fact"><span class="label">Can Eve read it?</span><span class="value" id="analyze-read">–</span></div>
+          <div class="fact"><span class="label">Estimated size</span><span class="value" id="analyze-size">–</span><p class="note">How much data Eve thinks is hidden, from the chi-square curve or RS analysis.</p></div>
+          <div class="fact"><span class="label">RS analysis</span><span class="value" id="analyze-rs">–</span><p class="note">Share of values with a changed last bit, estimated from how smooth the image is. Also catches scattering.</p></div>
+          <div class="fact"><span class="label">Can Eve read it?</span><span class="value" id="analyze-read">–</span><p class="note">Eve tries to extract a message without a password.</p></div>
         </div>
       </div>
     </section>

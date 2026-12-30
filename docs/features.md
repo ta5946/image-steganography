@@ -18,7 +18,7 @@ The core features together show hiding, encryption, invisibility and detection, 
 - **Extract.** We read the message back and show one of four clear results: the message, *no hidden message*, *wrong password* or *this message needs a password*.
 - **Encryption.** The user can enter a password, which encrypts the message with the Advanced Encryption Standard (AES) before embedding.
 - **Capacity check.** The Hide tab shows how much of the image the message uses and refuses a message that does not fit.
-- **Invisibility.** The Hide tab shows the cover and the stego image side by side, with the mean squared error (MSE) and the peak signal-to-noise ratio (PSNR) between them.
+- **Invisibility.** The Hide tab shows the cover and the stego image side by side, with the mean squared error (MSE) and the peak signal-to-noise ratio (PSNR) between them, each with a one line explanation.
 - **LSB plane view.** The Analyze tab shows the amplified LSB plane, where the hidden data becomes visible to the eye, for each color channel or all three, and also the second lowest bit.
 - **Chi-square attack.** The Analyze tab plots the chi-square detection probability over growing portions of the image, the first 1%, the first 2% and so on, next to a low curve for the clean cover when the image comes from the Hide tab, with a verdict line that reads the plot for the audience.
 - **Can Eve read it?** The Analyze tab also tries an extraction without a password. Eve reads an unencrypted message straight out, while an encrypted one shows as unreadable, which shows what the encryption adds.
