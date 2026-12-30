@@ -5,7 +5,7 @@ This document describes how the demo looks, next to the [feature specification](
 ## Layouts
 
 - **[Common page](layouts/common.png).** A header with the title and links, then a channel drawing where the stego PNG travels from Alice to Bob while Eve watches from above, then the Hide, Extract and Analyze tabs. We keep the channel band short, about 120 px, so a tab fits on one screen below it.
-- **[Hide](layouts/hide.png).** Four steps in a row, choosing an image, writing the message, an optional password and hiding it, with the original and the stego image side by side below, next to the MSE, the PSNR and the download button. We picked this layout because it fits the screen height. The message step also gets the fill buttons for 25%, 50% and 100% of the capacity, and the image step accepts JPEG as well as PNG.
+- **[Hide](layouts/hide.png).** Four steps in a row, choosing an image, writing the message, an optional password and hiding it, with the original and the stego image side by side below, next to the MSE, the PSNR and the download button. We picked this layout because it fits the screen height. The message step became a choice of what to hide, with a switch between a text, random data with fill buttons for 25%, 50% and 100% of the capacity, and an image, and the image step accepts JPEG as well as PNG.
 - **[Extract](layouts/extract.png).** Two columns, the stego image and password on the left and the message or an error on the right, with all error states drawn in. We picked this layout because it fills the screen.
 - **[Analyze](layouts/analyze.png).** A dashboard of four panels, the suspicious image, the LSB plane, the chi-square plot and Eve's verdict, which reads the plots for the audience.
 
