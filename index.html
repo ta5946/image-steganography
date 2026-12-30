@@ -31,6 +31,7 @@
 
   <section class="channel" aria-label="Who does what">
     <div class="channel-line"></div>
+    <div class="channel-trail" id="channel-trail"></div>
     <div class="channel-tap"></div>
     <button class="node node-alice" data-go="hide"><span class="avatar">A</span><span><b>Alice</b><small>hides</small></span></button>
     <div class="chip" id="channel-file">no image yet</div>
@@ -73,7 +74,7 @@
             </div>
           </div>
           <div class="mode" data-for="random" hidden>
-            <p class="note">Random data looks like an encrypted message, which shows the chi-square attack best. Fill:</p>
+            <p class="note">Looks like an encrypted message and shows the chi-square attack best. Fill:</p>
             <div class="segmented equal" role="group" aria-label="Share of the capacity">
               <button data-fill="0.25" aria-pressed="false">25%</button><button data-fill="0.5" aria-pressed="false">50%</button><button data-fill="0.75" aria-pressed="false">75%</button><button data-fill="1" aria-pressed="false">100%</button>
             </div>
@@ -120,12 +121,12 @@
 
       <div class="card result">
         <figure>
-          <canvas id="hide-original" class="preview"></canvas>
           <figcaption>Before</figcaption>
+          <canvas id="hide-original" class="preview"></canvas>
         </figure>
         <figure>
-          <canvas id="hide-stego" class="preview"></canvas>
           <figcaption>After</figcaption>
+          <canvas id="hide-stego" class="preview"></canvas>
         </figure>
         <div class="metrics">
           <h2>Can you tell?</h2>
@@ -134,7 +135,7 @@
           <div class="metric"><span class="label">SSIM</span><span class="value" id="hide-ssim">–</span><p class="note">Structural similarity. 1 means the same structure.</p></div>
           <div class="spacer"></div>
           <button id="hide-download" disabled>Download stego PNG</button>
-          <p class="note"><strong>Send it as a file, not as a photo.</strong> Messaging apps recompress photos, which destroys the message.</p>
+          <p class="note">Send it as a file, not as a photo. Messaging apps recompress photos, which destroys the message.</p>
         </div>
       </div>
     </section>
@@ -196,7 +197,7 @@
           </div>
         </div>
         <canvas id="analyze-lsb" class="preview wide pixelated"></canvas>
-        <p class="note">Shapes stay visible in a natural image, hidden data turns them into noise. The 2nd bit is only for the decoy mode.</p>
+        <p class="note">Shapes stay visible in a natural image, hidden data turns them into noise. The 2nd bit also shows the decoy mode and hidden images.</p>
       </div>
 
       <div class="card">

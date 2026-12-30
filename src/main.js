@@ -20,13 +20,33 @@ export const SAMPLES = [
 
 const TABS = ["hide", "extract", "analyze"];
 
+/** Moves the file chip from Alice past Eve to Bob, drawing a solid trail behind it. */
+function sendFile() {
+  const chip = document.getElementById("channel-file");
+  const trail = document.getElementById("channel-trail");
+  const stops = ["12%", "50%", "50%", "76%"];
+  const offsets = [0, 0.45, 0.6, 1];
+  const timing = { duration: 1600, easing: "ease-in-out", fill: "forwards" };
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) timing.duration = 0;
+  chip.animate(stops.map((left, i) => ({ left, offset: offsets[i] })), timing);
+  trail.animate(stops.map((width, i) => ({ width, offset: offsets[i] })), timing);
+}
+
 /** Shows one tab and hides the others. */
 function showTab(name) {
   for (const tab of TABS) {
     document.getElementById(`tab-${tab}`).setAttribute("aria-selected", String(tab === name));
     document.getElementById(`panel-${tab}`).hidden = tab !== name;
   }
+  markNode(name);
   history.replaceState(null, "", `#${name}`);
+}
+
+/** Outlines the person in the channel drawing whose tab is open. */
+function markNode(name) {
+  for (const node of document.querySelectorAll("[data-go]")) {
+    node.setAttribute("aria-current", String(node.dataset.go === name));
+  }
 }
 
 const app = {
@@ -38,11 +58,13 @@ const app = {
   publishStego(stego) {
     app.stego = stego;
     document.getElementById("channel-file").textContent = `stego.png · ${stego.sizeText}`;
+    sendFile();
     app.events.dispatchEvent(new Event("stego"));
   },
-  /** Shows Eve's latest verdict in the channel drawing. */
-  setEveStatus(text) {
+  /** Shows Eve's latest verdict in the channel drawing, with a solid tap when she found data. */
+  setEveStatus(text, { found = false } = {}) {
     document.getElementById("channel-eve").textContent = text;
+    document.querySelector(".channel").dataset.eve = found ? "found" : "";
   },
 };
 
@@ -59,6 +81,7 @@ initAnalyze(app);
 
 const start = location.hash.slice(1);
 if (TABS.includes(start)) showTab(start);
+else markNode("hide");
 
 selfTest().then((ok) => {
   document.getElementById("warning").hidden = ok;

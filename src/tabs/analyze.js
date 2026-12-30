@@ -21,6 +21,7 @@ function svg(tag, attributes = {}, text = "") {
 /**
  * Draws the chi-square curve of the image, and of the clean cover if known,
  * with a dashed line where the verdict sees the end of the hidden data.
+ * Without a curve, it draws only the empty axes.
  */
 function drawPlot(container, curve, coverCurve, endPortion) {
   const width = 600;
@@ -49,7 +50,7 @@ function drawPlot(container, curve, coverCurve, endPortion) {
   if (endPortion) {
     plot.append(svg("line", { x1: x(endPortion), x2: x(endPortion), y1: top, y2: height - bottom, stroke: "#8e3b2a", "stroke-dasharray": "3 3" }));
   }
-  plot.append(line(curve, { stroke: "#26231f", "stroke-width": 2.5 }));
+  if (curve) plot.append(line(curve, { stroke: "#26231f", "stroke-width": 2.5 }));
   container.replaceChildren(plot);
 }
 
@@ -105,20 +106,20 @@ export function initAnalyze(app) {
         ? "The probability stays high across the whole image, so hidden data fills all of it."
         : `The probability stays high in the first ${percent}% of the image, then it drops: the hidden data ends there.`;
       $("analyze-size").textContent = `about ${formatBytes(Math.round(result.endPortion * capacityBytes(pixels)))}`;
-      app.setEveStatus("found data");
+      app.setEveStatus("found data", { found: true });
     } else if (rs >= RS_SUSPICIOUS) {
       $("analyze-headline").textContent = "Hidden data found";
-      $("analyze-explanation").textContent = `The chi-square curve looks natural, but RS analysis estimates that ${rsPercent}% of the values carry hidden bits. The data is spread over the whole image, which points to randomized embedding.`;
+      $("analyze-explanation").textContent = `The chi-square curve looks natural, but RS analysis estimates hidden bits in ${rsPercent}% of the values, spread over the whole image.`;
       $("analyze-size").textContent = `about ${formatBytes(Math.round(rs * capacityBytes(pixels)))}`;
-      app.setEveStatus("found data");
+      app.setEveStatus("found data", { found: true });
     } else {
       $("analyze-headline").textContent = "No sign of hidden data";
-      $("analyze-explanation").textContent = "The pairs of values look natural and RS analysis finds no flipped bits. A short message or LSB matching can still hide here, because both attacks look for the traces of replaced last bits.";
+      $("analyze-explanation").textContent = "The pairs of values look natural and RS analysis finds no flipped bits. A short message or LSB matching can still hide here.";
       $("analyze-size").textContent = "–";
       app.setEveStatus("sees nothing");
     }
 
-    const read = await extract(pixels);
+    const read = await extract(pixels, { width });
     if (read.status === "message" && read.type === TYPE_IMAGE) {
       $("analyze-read").textContent = "Yes, a hidden image";
     } else if (read.status === "message" && read.type === TYPE_RANDOM) {
@@ -132,6 +133,8 @@ export function initAnalyze(app) {
     }
   }
 
+  drawPlot($("analyze-plot"), null, null, 0);
+  $("analyze-legend").textContent = "Load an image to draw its curve.";
   $("analyze-file").addEventListener("change", async (event) => {
     const file = event.target.files[0];
     event.target.value = "";

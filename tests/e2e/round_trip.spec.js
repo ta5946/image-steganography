@@ -49,9 +49,10 @@ for (const sample of SAMPLES) {
     await page.click("#tab-extract");
     await page.click("#extract-from-hide");
     expect(await extractWith(page, "")).toBe("Locked");
+    await expect(page.locator("#extract-message .header-note")).toHaveText(/^The header says: encrypted text, \d+ bytes\.$/);
     expect(await extractWith(page, "wawel")).toBe("Wrong password");
-    expect(await extractWith(page, "dragon")).toBe("Found · decrypted");
-    await expect(page.locator("#extract-message")).toHaveText(MESSAGE);
+    expect(await extractWith(page, "dragon")).toBe("Found · text · decrypted");
+    await expect(page.locator("#extract-message")).toContainText(MESSAGE);
   });
 
   test(`Eve gives no false alarm on the clean ${sample}`, async ({ page }) => {
@@ -111,7 +112,7 @@ test("randomized embedding survives the round trip, fools the chi-square attack 
   await page.click("#tab-analyze");
   await page.click("#analyze-from-hide");
   await expect(page.locator("#analyze-headline")).toHaveText("Hidden data found", { timeout: 30_000 });
-  await expect(page.locator("#analyze-explanation")).toContainText("RS analysis estimates that");
+  await expect(page.locator("#analyze-explanation")).toContainText("RS analysis estimates hidden bits");
   await expect(page.locator("#analyze-rs")).toHaveText(/^(4[0-9]|5[0-9])% of values$/);
   await page.click("#tab-hide");
   await page.click("[data-mode='text']");
@@ -121,8 +122,8 @@ test("randomized embedding survives the round trip, fools the chi-square attack 
   await page.click("#tab-extract");
   await page.click("#extract-from-hide");
   expect(await extractWith(page, "")).toBe("Nothing found");
-  expect(await extractWith(page, "dragon")).toBe("Found · decrypted · scattered");
-  await expect(page.locator("#extract-message")).toHaveText(MESSAGE);
+  expect(await extractWith(page, "dragon")).toBe("Found · text · decrypted · scattered");
+  await expect(page.locator("#extract-message")).toContainText(MESSAGE);
 });
 
 test("LSB matching survives the round trip and fools both attacks", async ({ page }) => {
@@ -137,6 +138,7 @@ test("LSB matching survives the round trip and fools both attacks", async ({ pag
   await page.click("#tab-extract");
   await page.click("#extract-from-hide");
   expect(await extractWith(page, "")).toBe("Found · random data");
+  await expect(page.locator("#extract-message .header-note")).toHaveText(/^The header says: random data, \d+ KB\.$/);
   await expect(page.locator("#extract-message .bytes")).toHaveText(/^([0-9a-f]{2} ){24}…$/);
 });
 
@@ -165,17 +167,19 @@ test("false steganography: Eve reads the decoy, Bob reads the real message", asy
   await expect(page.locator("#analyze-read")).toHaveText("Yes: “Shopping list: milk, eggs, bread.”", { timeout: 30_000 });
   await page.click("#tab-extract");
   await page.click("#extract-from-hide");
-  expect(await extractWith(page, "")).toBe("Found");
-  await expect(page.locator("#extract-message")).toHaveText("Shopping list: milk, eggs, bread.");
-  expect(await extractWith(page, "dragon")).toBe("Found · decrypted · behind a decoy");
+  expect(await extractWith(page, "")).toBe("Found · text");
+  await expect(page.locator("#extract-message")).toContainText("Shopping list: milk, eggs, bread.");
+  expect(await extractWith(page, "dragon")).toBe("Found · text · decrypted · behind a decoy");
   await expect(page.locator("#extract-message")).toContainText(MESSAGE);
 });
 
 test("image in image: Bob sees the hidden image and Eve can see it too", async ({ page }) => {
   await page.selectOption("#hide-sample", "rocket.jpg");
   await expect(page.locator("#hide-image-info")).toContainText("rocket.jpg");
+  await page.fill("#hide-password", "dragon");
   await page.click("[data-mode='image']");
   await expect(page.locator("#hide-password")).toBeDisabled();
+  await expect(page.locator("#hide-password")).toHaveValue("");
   await expect(page.locator("#hide-button")).toBeDisabled();
   await page.selectOption("#hide-secret-sample", "cameraman.png");
   await expect(page.locator("#hide-secret-info")).toContainText("cameraman.png");
@@ -189,6 +193,7 @@ test("image in image: Bob sees the hidden image and Eve can see it too", async (
   await page.click("#extract-button");
   await expect(page.locator("#extract-badge")).toHaveText("Found · image", { timeout: 30_000 });
   await expect(page.locator("#extract-message canvas.hidden-image")).toBeVisible();
+  await expect(page.locator("#extract-message .header-note")).toHaveText(/^The header says: an image, \d+ × \d+ px\.$/);
   await expect(page.locator("#extract-copy")).toBeDisabled();
 
   await page.click("#tab-analyze");

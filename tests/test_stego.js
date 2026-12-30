@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   opaqueSlots, capacityBytes, messageCapacity, buildHeader, parseHeader, makeFlags,
   writeBits, readBytes, hide, extract, randomFiller, textToBytes, bytesToText,
-  ShuffledOrder, SequentialOrder, DecoyOrder, CapacityError, hideWithDecoy, decoyCapacity, hideImage, imageCapacity,
+  ShuffledOrder, SequentialOrder, DecoyOrder, CapacityError, hideWithDecoy, decoyCapacity, hideImage, imageArea,
   HEADER_BYTES, TYPE_TEXT, TYPE_RANDOM, TYPE_IMAGE,
 } from "../src/stego.js";
 import { OVERHEAD_BYTES } from "../src/crypto.js";
@@ -234,8 +234,8 @@ test("false steganography needs a password and room for the real message", async
 test("image in image: the hidden image comes back with its top 4 bits", async () => {
   const cover = makeCover(60, 50);
   const hidden = makeCover(20, 15, 9);
-  const { pixels } = hideImage(cover, hidden, 20, 15);
-  const result = await extract(pixels);
+  const { pixels } = hideImage(cover, 60, hidden, 20, 15);
+  const result = await extract(pixels, { width: 60 });
   assert.equal(result.status, "message");
   assert.equal(result.type, TYPE_IMAGE);
   assert.equal(result.image.width, 20);
@@ -246,19 +246,29 @@ test("image in image: the hidden image comes back with its top 4 bits", async ()
   }
 });
 
-test("image in image changes only the lowest 4 bits and keeps the rest of the cover", async () => {
+test("image in image places each hidden pixel at the same spot, below the header row", () => {
   const cover = makeCover(60, 50);
-  const { pixels } = hideImage(cover, makeCover(20, 15, 9), 20, 15);
-  const used = opaqueSlots(cover)[(HEADER_BYTES + 4) * 8 + 20 * 15 * 3 - 1];
-  for (let i = 0; i < cover.length; i++) {
-    assert.equal(pixels[i] >> 4, cover[i] >> 4);
-    if (i > used) assert.equal(pixels[i], cover[i]);
+  const hidden = makeCover(20, 15, 9);
+  const { pixels } = hideImage(cover, 60, hidden, 20, 15);
+  for (let y = 0; y < 50; y++) {
+    for (let x = 0; x < 60; x++) {
+      for (let c = 0; c < 4; c++) {
+        const index = (y * 60 + x) * 4 + c;
+        assert.equal(pixels[index] >> 4, cover[index] >> 4);
+        const inside = y >= 1 && y <= 15 && x < 20 && c < 3;
+        if (inside) assert.equal(pixels[index] & 15, hidden[((y - 1) * 20 + x) * 4 + c] >> 4);
+        else if (y > 0) assert.equal(pixels[index], cover[index]);
+      }
+    }
   }
 });
 
-test("image in image refuses a hidden image larger than its capacity", () => {
+test("image in image refuses a hidden image larger than the area below the header", async () => {
   const cover = makeCover(20, 20);
-  const fits = imageCapacity(cover);
-  assert.equal(fits, Math.floor((20 * 20 * 3 - 96) / 3));
-  assert.throws(() => hideImage(cover, new Uint8ClampedArray(21 * 20 * 4), 21, 20), CapacityError);
+  assert.deepEqual(imageArea(cover, 20), { width: 20, height: 18 });
+  assert.throws(() => hideImage(cover, 20, new Uint8ClampedArray(21 * 10 * 4), 21, 10), CapacityError);
+  assert.throws(() => hideImage(cover, 20, new Uint8ClampedArray(20 * 19 * 4), 20, 19), CapacityError);
+  const { pixels } = hideImage(cover, 20, makeCover(20, 18, 9), 20, 18);
+  assert.equal((await extract(pixels, { width: 20 })).image.height, 18);
+  assert.deepEqual(await extract(pixels), { status: "no_message" });
 });

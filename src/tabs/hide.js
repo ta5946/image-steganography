@@ -5,7 +5,7 @@
 
 import { loadImage, savePng, drawPixels, formatBytes } from "../image_io.js";
 import {
-  hide, hideWithDecoy, hideImage, decoyCapacity, imageCapacity, capacityBytes, randomFiller,
+  hide, hideWithDecoy, hideImage, decoyCapacity, imageArea, capacityBytes, randomFiller,
   textToBytes, opaqueSlots, CapacityError, HEADER_BYTES, TYPE_TEXT, TYPE_RANDOM,
 } from "../stego.js";
 import { OVERHEAD_BYTES } from "../crypto.js";
@@ -30,6 +30,7 @@ export function initHide(app, samples) {
   let capacity = 0;
   let mode = "text";
   let filler = 0;
+  let savedPassword = "";
   let secret = null;
   let downloadUrl = null;
 
@@ -66,8 +67,8 @@ export function initHide(app, samples) {
   /** Loads the image to hide, shrunk so it fits into the cover with image in image. */
   async function setSecret(blob, name) {
     try {
-      const maxPixels = cover ? imageCapacity(cover.pixels) : Infinity;
-      const image = await loadImage(blob, { resize: true, maxPixels });
+      const fit = cover ? imageArea(cover.pixels, cover.width) : null;
+      const image = await loadImage(blob, { resize: true, fit });
       secret = { ...image, blob, name };
       drawPixels($("hide-secret-preview"), image.pixels, image.width, image.height);
       $("hide-secret-preview").hidden = false;
@@ -158,6 +159,12 @@ export function initHide(app, samples) {
 
   /** Switches between hiding a text, random data or an image. */
   function setMode(next) {
+    if (next === "image" && mode !== "image") {
+      savedPassword = password.value;
+      password.value = "";
+    } else if (next !== "image" && mode === "image") {
+      password.value = savedPassword;
+    }
     mode = next;
     for (const modeButton of modeButtons) modeButton.setAttribute("aria-pressed", String(modeButton.dataset.mode === mode));
     for (const panel of document.querySelectorAll(".mode")) panel.hidden = panel.dataset.for !== mode;
@@ -176,7 +183,7 @@ export function initHide(app, samples) {
 
   /** Hides the payload of the current mode. */
   async function hidePayload() {
-    if (mode === "image") return hideImage(cover.pixels, secret.pixels, secret.width, secret.height);
+    if (mode === "image") return hideImage(cover.pixels, cover.width, secret.pixels, secret.width, secret.height);
     if (decoyMode()) {
       return hideWithDecoy(cover.pixels, textToBytes(message.value), textToBytes(decoy.value), { password: password.value });
     }

@@ -15,7 +15,7 @@ The Extract and Analyze tabs have a **Use image from Hide** button that loads Al
 The core features together show hiding, encryption, invisibility and detection, which is the full story of the demo:
 
 - **Hide.** We embed the message in the least significant bits (LSBs) of the red, green and blue values, only in fully opaque pixels. The cover image can be a PNG or a JPEG, and the stego image is always a PNG, which the user downloads with a **Download stego PNG** button. A short note next to it says to send the file as a document rather than as a photo, because messaging apps recompress photos, which destroys the message.
-- **Extract.** We read the message back and show one of four clear results: the message, *no hidden message*, *wrong password* or *this message needs a password*.
+- **Extract.** We read the message back and show one of four clear results: the message, *no hidden message*, *wrong password* or *this message needs a password*. A short line under each result says what the header told Bob, such as *encrypted text, 70 bytes*.
 - **Encryption.** The user can enter a password, which encrypts the message with the Advanced Encryption Standard (AES) before embedding.
 - **Capacity check.** The Hide tab shows how much of the image the message uses and refuses a message that does not fit.
 - **Invisibility.** The Hide tab shows the cover and the stego image side by side, with the mean squared error (MSE) and the peak signal-to-noise ratio (PSNR) between them, each with a one line explanation.

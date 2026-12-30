@@ -22,15 +22,15 @@ function makeCanvas(width, height) {
 /**
  * Decodes an image file or blob into RGBA pixels.
  * With resize, an image larger than MAX_SIDE is shrunk once, keeping its aspect ratio.
- * With maxPixels, it is also shrunk until it has at most that many pixels.
+ * With fit, it is also shrunk until it fits into that width and height.
  */
-export async function loadImage(blob, { resize = false, maxPixels = Infinity } = {}) {
+export async function loadImage(blob, { resize = false, fit = null } = {}) {
   let bitmap = await createImageBitmap(blob, DECODE);
   const original = { width: bitmap.width, height: bitmap.height };
   const scale = Math.min(
     1,
     resize ? MAX_SIDE / Math.max(original.width, original.height) : 1,
-    Math.sqrt(maxPixels / (original.width * original.height)),
+    fit ? Math.min(fit.width / original.width, fit.height / original.height) : 1,
   );
   if (scale < 1) {
     bitmap.close();
