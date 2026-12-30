@@ -209,7 +209,7 @@
       <div class="card">
         <h2>3. Chi-square over growing portions</h2>
         <div id="analyze-plot" class="plot"></div>
-        <p class="note">Each point tests the image from the top down to that share. Near 1 means hidden data, near 0 a natural image.</p>
+        <p class="note">Each point tests if the LSBs from the top down to that share are spread evenly, as hidden data leaves them. Near 1 means hidden data, near 0 a natural image.</p>
       </div>
 
       <div class="card verdict">
@@ -238,7 +238,7 @@
     <div class="table-scroll">
       <table>
         <thead>
-          <tr><th>Setup</th><th>Chi-square</th><th>RS analysis</th><th>By eye</th><th>Can she read it?</th></tr>
+          <tr><th>Setup</th><th>Chi-square</th><th>RS analysis</th><th>LSB plane by eye</th><th>Can she read it?</th></tr>
         </thead>
         <tbody>
           <tr><td>Sequential</td><td>Yes, and where it ends</td><td>Yes</td><td>Yes, as noise</td><td>Yes, unless encrypted</td></tr>
