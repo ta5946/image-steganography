@@ -94,7 +94,7 @@ export function initAnalyze(app) {
     drawPlot($("analyze-plot"), curve, coverCurve, result.suspicious ? result.endPortion : 0);
     $("analyze-legend").textContent = coverCurve
       ? "Solid line: this image. Dashed line: the clean cover from the Hide tab."
-      : "Probability that the pairs of values look like embedded data, for the first 1%, 2% and so on of the image.";
+      : "Solid line: this image.";
 
     const rs = rsAnalysis(pixels, width, height).rate;
     const rsPercent = Math.round(rs * 100);
@@ -134,7 +134,7 @@ export function initAnalyze(app) {
   }
 
   drawPlot($("analyze-plot"), null, null, 0);
-  $("analyze-legend").textContent = "Load an image to draw its curve.";
+  $("analyze-legend").textContent = "Solid line: this image. Dashed line: the clean cover from the Hide tab.";
   $("analyze-file").addEventListener("change", async (event) => {
     const file = event.target.files[0];
     event.target.value = "";
