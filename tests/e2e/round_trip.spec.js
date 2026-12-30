@@ -4,7 +4,7 @@
 
 import { test, expect } from "@playwright/test";
 
-const SAMPLES = ["cameraman.png", "hubble_deep_field.jpg", "retina.jpg", "rocket.jpg", "rocket_round.png"];
+const SAMPLES = ["hats.png", "cameraman.png", "hubble_deep_field.jpg", "retina.jpg", "rocket.jpg", "rocket_round.png"];
 const MESSAGE = "Meet me under the Wawel dragon at nine. Žaba čaka 🙂";
 
 test.beforeEach(async ({ page }) => {

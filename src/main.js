@@ -10,6 +10,7 @@ import { initAnalyze } from "./tabs/analyze.js";
 
 /** Bundled demo images, see assets/images/README.md. */
 export const SAMPLES = [
+  { file: "hats.png", label: "Hats" },
   { file: "cameraman.png", label: "Cameraman" },
   { file: "hubble_deep_field.jpg", label: "Hubble Deep Field (JPEG)" },
   { file: "retina.jpg", label: "Retina (JPEG)" },
