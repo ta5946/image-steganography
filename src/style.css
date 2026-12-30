@@ -211,6 +211,8 @@ main { flex: 1; padding: var(--gap) var(--page); }
 .options label { display: flex; gap: 8px; align-items: center; cursor: pointer; }
 .options label:has(input:disabled) { opacity: 0.45; cursor: not-allowed; }
 .options input { accent-color: var(--text); margin: 0; }
+.options.inline { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.note strong { color: var(--text); font-weight: 500; }
 
 .drop {
   position: relative;
@@ -236,7 +238,6 @@ main { flex: 1; padding: var(--gap) var(--page); }
 .metrics { display: flex; flex-direction: column; gap: 10px; }
 .metric .value { display: block; font: 500 26px/1.2 var(--mono); }
 .metric .note { margin-top: 2px; }
-.note.caution { font-style: italic; color: var(--error); }
 .fact .note { margin-top: 4px; }
 .fact .value { display: block; font-size: 17px; font-weight: 500; }
 .card > button.small { align-self: flex-start; }

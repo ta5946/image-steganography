@@ -104,7 +104,7 @@ test("transparent pixels of the round rocket are skipped", async ({ page }) => {
 test("randomized embedding survives the round trip, fools the chi-square attack and RS analysis catches it", async ({ page }) => {
   await page.selectOption("#hide-sample", "hubble_deep_field.jpg");
   await page.fill("#hide-password", "dragon");
-  await page.click("[data-order='scattered']");
+  await page.check("[data-order='scattered']");
   await fill(page, 0.5);
   await page.click("#hide-button");
   await expect(page.locator("#hide-status")).toContainText("scattered", { timeout: 30_000 });
@@ -127,7 +127,7 @@ test("randomized embedding survives the round trip, fools the chi-square attack 
 
 test("LSB matching survives the round trip and fools both attacks", async ({ page }) => {
   await page.selectOption("#hide-sample", "rocket.jpg");
-  await page.click("[data-change='matching']");
+  await page.check("[data-change='matching']");
   await fill(page, 0.5);
   await page.click("#hide-button");
   await expect(page.locator("#hide-status")).toContainText("LSB matching", { timeout: 30_000 });
@@ -141,14 +141,14 @@ test("LSB matching survives the round trip and fools both attacks", async ({ pag
 });
 
 test("scattering needs a password", async ({ page }) => {
-  await expect(page.locator("[data-order='sequential']")).toHaveAttribute("aria-pressed", "true");
-  await expect(page.locator("[data-change='replace']")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("[data-order='sequential']")).toBeChecked();
+  await expect(page.locator("[data-change='replace']")).toBeChecked();
   await expect(page.locator("[data-order='scattered']")).toBeDisabled();
   await page.fill("#hide-password", "dragon");
   await expect(page.locator("[data-order='scattered']")).toBeEnabled();
-  await page.click("[data-order='scattered']");
+  await page.check("[data-order='scattered']");
   await page.fill("#hide-password", "");
-  await expect(page.locator("[data-order='sequential']")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("[data-order='sequential']")).toBeChecked();
 });
 
 test("false steganography: Eve reads the decoy, Bob reads the real message", async ({ page }) => {
