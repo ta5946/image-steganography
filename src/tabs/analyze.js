@@ -130,6 +130,12 @@ export function initAnalyze(app) {
     }
 
     const read = await extract(pixels, { width });
+    const headerFound = read.status === "message" || read.status === "needs_password";
+    if (!result.suspicious && rs < RS_SUSPICIOUS && headerFound) {
+      $("analyze-headline").textContent = "Suspicious header";
+      $("analyze-explanation").textContent = "The statistics look natural, but the first pixels hold the header of this demo. Only an Eve who knows the method can spot it.";
+      app.setEveStatus("suspects data");
+    }
     if (read.status === "message" && read.type === TYPE_IMAGE) {
       $("analyze-read").textContent = "Yes, a hidden image";
     } else if (read.status === "message" && read.type === TYPE_RANDOM) {
@@ -147,7 +153,11 @@ export function initAnalyze(app) {
   const info = $("eve-info");
   $("analyze-info").addEventListener("click", () => info.showModal());
   $("eve-info-close").addEventListener("click", () => info.close());
-  info.addEventListener("click", (event) => { if (event.target === info) info.close(); });
+  info.addEventListener("click", (event) => {
+    const box = info.getBoundingClientRect();
+    const outside = event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom;
+    if (outside) info.close();
+  });
   $("analyze-file").addEventListener("change", async (event) => {
     const file = event.target.files[0];
     event.target.value = "";

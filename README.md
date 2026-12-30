@@ -6,7 +6,7 @@ A small web demo of **image steganography**, the practice of hiding a message in
 
 The demo hides a short, optionally encrypted message in an image, extracts it again, shows that the change is invisible to the human eye, and then detects it with a statistical attack.
 
-**Status:** the demo runs at [ta5946.github.io/image-steganography](https://ta5946.github.io/image-steganography/) with all core and optional features: randomized embedding, LSB matching, the false steganography of Ogiela and Koptyra, image in image, RS analysis and SSIM.
+**Status:** version 1.0 of the demo runs at [ta5946.github.io/image-steganography](https://ta5946.github.io/image-steganography/) with all core and optional features: randomized embedding, LSB matching, the false steganography of Ogiela and Koptyra, image in image, RS analysis and SSIM.
 
 ## How it works
 

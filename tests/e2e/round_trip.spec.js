@@ -129,7 +129,7 @@ test("randomized embedding survives the round trip, fools the chi-square attack 
   await expect(page.locator("#extract-message")).toContainText(MESSAGE);
 });
 
-test("LSB matching survives the round trip and fools both attacks", async ({ page }) => {
+test("LSB matching survives the round trip and fools both attacks, but not the plain header", async ({ page }) => {
   await page.selectOption("#hide-sample", "rocket.jpg");
   await page.check("[data-change='matching']");
   await fill(page, 0.5);
@@ -137,7 +137,7 @@ test("LSB matching survives the round trip and fools both attacks", async ({ pag
   await expect(page.locator("#hide-status")).toContainText("LSB matching", { timeout: 30_000 });
   await page.click("#tab-analyze");
   await page.click("#analyze-from-hide");
-  await expect(page.locator("#analyze-headline")).toHaveText("No sign of hidden data", { timeout: 30_000 });
+  await expect(page.locator("#analyze-headline")).toHaveText("Suspicious header", { timeout: 30_000 });
   await page.click("#tab-extract");
   await page.click("#extract-from-hide");
   expect(await extractWith(page, "")).toBe("Found · random data");
@@ -224,6 +224,11 @@ test("the info button explains what Eve can catch", async ({ page }) => {
   await page.click("#analyze-info");
   await expect(page.locator("#eve-info")).toBeVisible();
   await expect(page.locator("#eve-info tbody tr")).toHaveCount(6);
+  await page.click("#eve-info td >> nth=0");
+  await expect(page.locator("#eve-info")).toBeVisible();
   await page.click("#eve-info-close");
+  await expect(page.locator("#eve-info")).toBeHidden();
+  await page.click("#analyze-info");
+  await page.mouse.click(5, 5);
   await expect(page.locator("#eve-info")).toBeHidden();
 });

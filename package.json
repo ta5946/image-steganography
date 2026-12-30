@@ -1,5 +1,6 @@
 {
   "name": "image-steganography",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "description": "Web demo of image steganography: hide, extract and detect messages in images",
