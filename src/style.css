@@ -263,10 +263,9 @@ main { flex: 1; padding: var(--gap) var(--page); }
 .two-columns { grid-template-columns: 1fr 1fr; }
 .message {
   flex: 1;
-  min-height: 280px;
-  padding: 14px 0;
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
+  min-height: 200px;
+  padding: 16px 18px;
+  background: var(--background);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   font-size: 17px;
@@ -285,6 +284,22 @@ main { flex: 1; padding: var(--gap) var(--page); }
 
 /* Analyze */
 
+dialog {
+  width: min(980px, 92vw);
+  max-height: 88vh;
+  padding: 28px;
+  border: 1px solid var(--text);
+  background: var(--panel);
+  color: var(--text);
+}
+dialog::backdrop { background: rgba(38, 35, 31, 0.35); }
+dialog .note { margin: 14px 0 18px; }
+.table-scroll { overflow-x: auto; }
+table { width: 100%; min-width: 640px; border-collapse: collapse; font-size: 14px; }
+th, td { padding: 10px 12px 10px 0; text-align: left; vertical-align: top; border-top: 1px solid var(--line); }
+th { font-size: 11px; font-weight: 400; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+td:first-child { font-weight: 500; }
+
 .dashboard { grid-template-columns: 1fr 1fr; }
 .segmented { display: flex; }
 .segmented.equal button { min-width: 60px; }
@@ -297,7 +312,9 @@ main { flex: 1; padding: var(--gap) var(--page); }
 .verdict .headline { margin: 0; font-size: 34px; line-height: 1.1; font-weight: 500; }
 .facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
 .facts.four { grid-template-columns: repeat(4, 1fr); }
-.part { margin: 6px 0 -4px; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; }
+.part { margin: 8px 0 -6px; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; }
+.facts.four { border-top: 1px solid var(--line); padding-top: 10px; }
+.facts.four .fact { border-top: none; padding-top: 0; }
 .fact { border-top: 1px solid var(--line); padding-top: 10px; }
 
 .site-footer {
@@ -332,4 +349,6 @@ main { flex: 1; padding: var(--gap) var(--page); }
   .drop-large { min-height: 180px; }
   .verdict .headline { font-size: 26px; }
   .facts, .facts.four { grid-template-columns: 1fr 1fr; }
+  dialog { padding: 18px; }
+  table { font-size: 13px; }
 }

@@ -52,8 +52,8 @@ function drawPlot(container, curve, coverCurve, endPortion) {
   }
   if (curve) plot.append(line(curve, { stroke: "#26231f", "stroke-width": 2.5 }));
 
-  const legend = [{ label: "This image", stroke: "#26231f", width: 2.5 }];
-  if (coverCurve || !curve) legend.push({ label: "Before hiding", stroke: "#7c7f6a", width: 2, dash: "5 4" });
+  const legend = [{ label: "Stego", stroke: "#26231f", width: 2.5 }];
+  if (coverCurve || !curve) legend.push({ label: "Clean", stroke: "#7c7f6a", width: 2, dash: "5 4" });
   let end = width - right;
   for (const item of legend.reverse()) {
     const textStart = end - item.label.length * 8.4;
@@ -144,6 +144,10 @@ export function initAnalyze(app) {
   }
 
   drawPlot($("analyze-plot"), null, null, 0);
+  const info = $("eve-info");
+  $("analyze-info").addEventListener("click", () => info.showModal());
+  $("eve-info-close").addEventListener("click", () => info.close());
+  info.addEventListener("click", (event) => { if (event.target === info) info.close(); });
   $("analyze-file").addEventListener("change", async (event) => {
     const file = event.target.files[0];
     event.target.value = "";

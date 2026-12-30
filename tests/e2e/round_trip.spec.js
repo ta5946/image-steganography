@@ -218,3 +218,12 @@ test("Eve finds where three quarters of the capacity of random data end", async 
   await expect(page.locator("#analyze-headline")).toHaveText("Hidden data found", { timeout: 30_000 });
   await expect(page.locator("#analyze-explanation")).toContainText(/first (7[0-9]|80)%/);
 });
+
+test("the info button explains what Eve can catch", async ({ page }) => {
+  await page.click("#tab-analyze");
+  await page.click("#analyze-info");
+  await expect(page.locator("#eve-info")).toBeVisible();
+  await expect(page.locator("#eve-info tbody tr")).toHaveCount(6);
+  await page.click("#eve-info-close");
+  await expect(page.locator("#eve-info")).toBeHidden();
+});
