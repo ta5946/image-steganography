@@ -234,19 +234,19 @@
       <h2 id="eve-info-title">What Eve can catch</h2>
       <button class="small" id="eve-info-close">Close</button>
     </div>
-    <p class="note">Eve has four tools: the chi-square attack, RS analysis, the LSB plane by eye and the header, which sits in plain view unless the data is scattered. Measured on the demo images with half of the capacity filled. A short message is too small for any attack.</p>
+    <p class="note">Eve has four tools: the chi-square attack, RS analysis, the LSB plane by eye and the header, which sits in plain view unless the data is scattered. Tested with half of the capacity filled. A short message slips past every attack.</p>
     <div class="table-scroll">
       <table>
         <thead>
-          <tr><th>Setup in the Hide tab</th><th>Chi-square</th><th>RS analysis</th><th>By eye</th><th>Can Eve read it?</th></tr>
+          <tr><th>Setup</th><th>Chi-square</th><th>RS analysis</th><th>By eye</th><th>Can she read it?</th></tr>
         </thead>
         <tbody>
-          <tr><td>Sequential, replace last bit</td><td>Yes, and where it ends</td><td>Yes</td><td>Yes, noise where the data sits</td><td>Only without a password</td></tr>
+          <tr><td>Sequential</td><td>Yes, and where it ends</td><td>Yes</td><td>Yes, as noise</td><td>Yes, unless encrypted</td></tr>
           <tr><td>Scattered</td><td>No</td><td>Yes</td><td>No clear pattern</td><td>No, the header is scattered too</td></tr>
-          <tr><td>±1 (LSB matching)</td><td>No</td><td>No</td><td>Yes, noise where the data sits</td><td>Only without a password</td></tr>
+          <tr><td>±1 (LSB matching)</td><td>No</td><td>No</td><td>Yes, as noise</td><td>Yes, unless encrypted</td></tr>
           <tr><td>Scattered and ±1</td><td>No</td><td>No</td><td>No clear pattern</td><td>No</td></tr>
           <tr><td>Behind a decoy</td><td>No</td><td>No</td><td>No</td><td>Only the decoy</td></tr>
-          <tr><td>Image in image</td><td>No</td><td>No</td><td>Yes, the image shows in the 2nd bit</td><td>Yes, it is never encrypted</td></tr>
+          <tr><td>Image in image</td><td>No</td><td>No</td><td>Yes, in the 2nd bit</td><td>Yes, it is never encrypted</td></tr>
         </tbody>
       </table>
     </div>
