@@ -296,6 +296,7 @@ main { flex: 1; padding: var(--gap) var(--page); }
 .verdict { outline: 1px solid var(--text); }
 .verdict .headline { margin: 0; font-size: 34px; line-height: 1.1; font-weight: 500; }
 .facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.facts.four { grid-template-columns: repeat(4, 1fr); }
 .fact { border-top: 1px solid var(--line); padding-top: 10px; }
 
 .site-footer {
@@ -329,5 +330,5 @@ main { flex: 1; padding: var(--gap) var(--page); }
   .steps, .result, .two-columns, .dashboard { grid-template-columns: 1fr; }
   .drop-large { min-height: 180px; }
   .verdict .headline { font-size: 26px; }
-  .facts { grid-template-columns: 1fr 1fr; }
+  .facts, .facts.four { grid-template-columns: 1fr 1fr; }
 }

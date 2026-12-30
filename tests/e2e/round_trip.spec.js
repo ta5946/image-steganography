@@ -49,7 +49,10 @@ for (const sample of SAMPLES) {
     await page.click("#tab-extract");
     await page.click("#extract-from-hide");
     expect(await extractWith(page, "")).toBe("Locked");
-    await expect(page.locator("#extract-message .header-note")).toHaveText(/^The header says: encrypted text, \d+ bytes\.$/);
+    await expect(page.locator("#extract-type")).toHaveText("Text");
+    await expect(page.locator("#extract-encrypted")).toHaveText("Yes");
+    await expect(page.locator("#extract-size")).toHaveText(/^\d+ bytes$/);
+    await expect(page.locator("#extract-version")).toHaveText("1");
     expect(await extractWith(page, "wawel")).toBe("Wrong password");
     expect(await extractWith(page, "dragon")).toBe("Found · text · decrypted");
     await expect(page.locator("#extract-message")).toContainText(MESSAGE);
@@ -138,7 +141,8 @@ test("LSB matching survives the round trip and fools both attacks", async ({ pag
   await page.click("#tab-extract");
   await page.click("#extract-from-hide");
   expect(await extractWith(page, "")).toBe("Found · random data");
-  await expect(page.locator("#extract-message .header-note")).toHaveText(/^The header says: random data, \d+ KB\.$/);
+  await expect(page.locator("#extract-type")).toHaveText("Random data");
+  await expect(page.locator("#extract-size")).toHaveText(/^\d+ KB$/);
   await expect(page.locator("#extract-message .bytes")).toHaveText(/^([0-9a-f]{2} ){24}…$/);
 });
 
@@ -193,7 +197,9 @@ test("image in image: Bob sees the hidden image and Eve can see it too", async (
   await page.click("#extract-button");
   await expect(page.locator("#extract-badge")).toHaveText("Found · image", { timeout: 30_000 });
   await expect(page.locator("#extract-message canvas.hidden-image")).toBeVisible();
-  await expect(page.locator("#extract-message .header-note")).toHaveText(/^The header says: an image, \d+ × \d+ px\.$/);
+  await expect(page.locator("#extract-type")).toHaveText("Image");
+  await expect(page.locator("#extract-encrypted")).toHaveText("No");
+  await expect(page.locator("#extract-size")).toHaveText(/^\d+ × \d+ px$/);
   await expect(page.locator("#extract-copy")).toBeDisabled();
 
   await page.click("#tab-analyze");

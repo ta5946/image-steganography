@@ -70,6 +70,7 @@ export function parseHeader(bytes) {
   if (bytes[0] !== SIGNATURE[0] || bytes[1] !== SIGNATURE[1] || bytes[2] !== VERSION) return null;
   const flags = bytes[3];
   return {
+    version: bytes[2],
     encrypted: (flags & FLAG_ENCRYPTED) !== 0,
     type: (flags >> 1) & 0b11,
     length: new DataView(bytes.buffer, bytes.byteOffset, HEADER_BYTES).getUint32(4),
@@ -346,12 +347,12 @@ function readFrom(pixels, order, capacity, plane = 0) {
  * Extracts a hidden payload.
  *
  * Returns an object whose status is one of:
- * - "message": found, with type, encrypted, randomized, length (from the header), bytes, text (for text payloads),
+ * - "message": found, with version, type, encrypted and length from the header, randomized, bytes, text (for text payloads),
  *   image (width, height and pixels, for image in image, which needs the width of the image)
  *   and decoy (the decoy text, when the real message sat behind one),
  * - "no_message": no valid header,
- * - "needs_password": an encrypted message without a password, with its type and length,
- * - "wrong_password": decryption failed, with the type and length of the message.
+ * - "needs_password": an encrypted message without a password, with its version, type and length,
+ * - "wrong_password": decryption failed, with the version, type and length of the message.
  */
 export async function extract(pixels, { password = "", width, iterations } = {}) {
   const slots = opaqueSlots(pixels);
@@ -375,16 +376,20 @@ export async function extract(pixels, { password = "", width, iterations } = {})
 
   let bytes = found.body;
   if (found.encrypted) {
-    if (!password) return { status: "needs_password", type: found.type, length: found.length };
+    if (!password) return { status: "needs_password", version: found.version, type: found.type, length: found.length };
     try {
       bytes = await decrypt(found.body, password, iterations);
     } catch (error) {
-      if (error instanceof WrongPasswordError) return { status: "wrong_password", type: found.type, length: found.length };
+      if (error instanceof WrongPasswordError) {
+        return { status: "wrong_password", version: found.version, type: found.type, length: found.length };
+      }
       throw error;
     }
   }
 
-  const result = { status: "message", type: found.type, encrypted: found.encrypted, randomized, length: found.length, bytes };
+  const result = {
+    status: "message", version: found.version, type: found.type, encrypted: found.encrypted, randomized, length: found.length, bytes,
+  };
   if (decoy !== null) result.decoy = decoy;
   if (found.type === TYPE_IMAGE) {
     result.image = found.encrypted || randomized ? null : readHiddenImage(pixels, width, bytes);

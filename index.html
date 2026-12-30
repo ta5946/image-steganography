@@ -163,9 +163,13 @@
           <h2>Hidden message</h2>
           <span class="badge" id="extract-badge" hidden></span>
         </div>
-        <div class="message" id="extract-message" aria-live="polite">
-          <span class="note">The hidden message appears here.</span>
+        <div class="facts four" aria-label="Header">
+          <div class="fact"><span class="label">Type</span><span class="value" id="extract-type">–</span></div>
+          <div class="fact"><span class="label">Encrypted</span><span class="value" id="extract-encrypted">–</span></div>
+          <div class="fact"><span class="label">Size</span><span class="value" id="extract-size">–</span></div>
+          <div class="fact"><span class="label">Version</span><span class="value" id="extract-version">–</span></div>
         </div>
+        <div class="message" id="extract-message" aria-live="polite"><span class="note">The hidden message appears here.</span></div>
         <button class="small" id="extract-copy" disabled>Copy text</button>
       </div>
     </section>
@@ -203,7 +207,6 @@
       <div class="card">
         <h2>3. Chi-square over growing portions</h2>
         <div id="analyze-plot" class="plot"></div>
-        <p class="note" id="analyze-legend"></p>
         <p class="note">Each point tests the image from the top down to that share. Near 1 means hidden data, near 0 a natural image.</p>
       </div>
 

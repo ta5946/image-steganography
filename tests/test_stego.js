@@ -26,7 +26,7 @@ test("capacity counts 3 bits per opaque pixel and subtracts header and encryptio
 test("the header stores signature, version, flags and length", () => {
   const header = buildHeader(makeFlags({ encrypted: true, type: TYPE_RANDOM }), 123456);
   assert.equal(header.length, HEADER_BYTES);
-  assert.deepEqual(parseHeader(header), { encrypted: true, type: TYPE_RANDOM, length: 123456 });
+  assert.deepEqual(parseHeader(header), { version: 1, encrypted: true, type: TYPE_RANDOM, length: 123456 });
 });
 
 test("a header with a wrong signature or version is rejected", () => {

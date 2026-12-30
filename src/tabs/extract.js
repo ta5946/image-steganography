@@ -7,6 +7,8 @@ import { loadImage, drawPixels, formatBytes } from "../image_io.js";
 import { extract, TYPE_TEXT, TYPE_RANDOM, TYPE_IMAGE } from "../stego.js";
 import { onImageDrop, formatNumber } from "./common.js";
 
+const TYPE_NAMES = { [TYPE_TEXT]: "Text", [TYPE_RANDOM]: "Random data", [TYPE_IMAGE]: "Image" };
+
 /** Sets up the Extract tab. */
 export function initExtract(app) {
   const $ = (id) => document.getElementById(id);
@@ -27,6 +29,7 @@ export function initExtract(app) {
       zone.querySelector(".drop-text").hidden = true;
       $("extract-image-info").textContent = `${name}, ${formatNumber(image.width)} × ${formatNumber(image.height)} px`;
       show("", "", "The hidden message appears here.", true);
+      showHeader(null);
     } catch {
       image = null;
       $("extract-image-info").textContent = "This file could not be read as an image.";
@@ -52,21 +55,23 @@ export function initExtract(app) {
     note.className = "note";
     note.textContent = text;
     output.append(note);
-    return note;
   }
 
-  /** Adds a line saying what the header of the hidden data told Bob. */
-  function showHeader({ type, encrypted, length, image: hidden }) {
-    const name = { [TYPE_TEXT]: "text", [TYPE_RANDOM]: "random data", [TYPE_IMAGE]: "an image" }[type];
-    const size = type === TYPE_IMAGE
-      ? (hidden ? `, ${formatNumber(hidden.width)} × ${formatNumber(hidden.height)} px` : "")
-      : `, ${formatBytes(length)}`;
-    addNote(`The header says: ${encrypted ? "encrypted " : ""}${name}${size}.`).classList.add("header-note");
+  /** Fills in what the header of the hidden data says, or dashes when there is none. */
+  function showHeader(result) {
+    const found = result && result.type !== undefined;
+    const size = !found ? "–" : result.image
+      ? `${formatNumber(result.image.width)} × ${formatNumber(result.image.height)} px`
+      : result.type === TYPE_IMAGE ? "–" : formatBytes(result.length);
+    $("extract-type").textContent = found ? TYPE_NAMES[result.type] : "–";
+    $("extract-encrypted").textContent = !found ? "–" : result.encrypted || result.status !== "message" ? "Yes" : "No";
+    $("extract-size").textContent = size;
+    $("extract-version").textContent = found ? String(result.version) : "–";
   }
 
   /** Badge text of a found message: its type and how it was hidden. */
   function foundBadge(result) {
-    const parts = ["Found", { [TYPE_TEXT]: "text", [TYPE_RANDOM]: "random data", [TYPE_IMAGE]: "image" }[result.type]];
+    const parts = ["Found", TYPE_NAMES[result.type].toLowerCase()];
     if (result.encrypted) parts.push("decrypted");
     if (result.randomized) parts.push("scattered");
     if (result.decoy !== undefined) parts.push("behind a decoy");
@@ -79,6 +84,7 @@ export function initExtract(app) {
     $("extract-copy").disabled = true;
     lastText = "";
     show("Working", "", "Reading the hidden bits…", true);
+    showHeader(null);
     const password = $("extract-password").value;
     const result = await extract(image.pixels, { password, width: image.width });
     if (result.status === "message" && result.type === TYPE_RANDOM) {
@@ -109,8 +115,7 @@ export function initExtract(app) {
         ? "No hidden message in this image, neither in plain order nor scattered with this password."
         : "No hidden message in this image.", true);
     }
-    if (result.status === "needs_password" || result.status === "wrong_password") showHeader({ ...result, encrypted: true });
-    if (result.status === "message") showHeader(result);
+    showHeader(result);
     button.disabled = false;
   }
 

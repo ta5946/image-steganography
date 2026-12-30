@@ -20,15 +20,15 @@ function svg(tag, attributes = {}, text = "") {
 
 /**
  * Draws the chi-square curve of the image, and of the clean cover if known,
- * with a dashed line where the verdict sees the end of the hidden data.
- * Without a curve, it draws only the empty axes.
+ * with a dashed line where the verdict sees the end of the hidden data and a legend above.
+ * Without a curve, it draws only the empty axes and the full legend.
  */
 function drawPlot(container, curve, coverCurve, endPortion) {
   const width = 600;
-  const height = 250;
+  const height = 320;
   const left = 36;
   const right = 12;
-  const top = 12;
+  const top = 40;
   const bottom = 30;
   const x = (portion) => left + portion * (width - left - right);
   const y = (probability) => top + (1 - probability) * (height - top - bottom);
@@ -51,6 +51,19 @@ function drawPlot(container, curve, coverCurve, endPortion) {
     plot.append(svg("line", { x1: x(endPortion), x2: x(endPortion), y1: top, y2: height - bottom, stroke: "#8e3b2a", "stroke-dasharray": "3 3" }));
   }
   if (curve) plot.append(line(curve, { stroke: "#26231f", "stroke-width": 2.5 }));
+
+  const legend = [{ label: "This image", stroke: "#26231f", width: 2.5 }];
+  if (coverCurve || !curve) legend.push({ label: "Clean cover", stroke: "#7c7f6a", width: 2, dash: "5 4" });
+  let end = width - right;
+  for (const item of legend.reverse()) {
+    const textStart = end - item.label.length * 8.4;
+    plot.append(svg("text", { x: textStart, y: 16 }, item.label));
+    plot.append(svg("line", {
+      x1: textStart - 34, x2: textStart - 8, y1: 11, y2: 11,
+      stroke: item.stroke, "stroke-width": item.width, ...(item.dash ? { "stroke-dasharray": item.dash } : {}),
+    }));
+    end = textStart - 54;
+  }
   container.replaceChildren(plot);
 }
 
@@ -92,9 +105,6 @@ export function initAnalyze(app) {
     const result = verdict(curve, chiSquareWindows(pixels));
     const coverCurve = coverPixels ? chiSquareCurve(coverPixels) : null;
     drawPlot($("analyze-plot"), curve, coverCurve, result.suspicious ? result.endPortion : 0);
-    $("analyze-legend").textContent = coverCurve
-      ? "Solid line: this image. Dashed line: the clean cover from the Hide tab."
-      : "Solid line: this image.";
 
     const rs = rsAnalysis(pixels, width, height).rate;
     const rsPercent = Math.round(rs * 100);
@@ -134,7 +144,6 @@ export function initAnalyze(app) {
   }
 
   drawPlot($("analyze-plot"), null, null, 0);
-  $("analyze-legend").textContent = "Solid line: this image. Dashed line: the clean cover from the Hide tab.";
   $("analyze-file").addEventListener("change", async (event) => {
     const file = event.target.files[0];
     event.target.value = "";
