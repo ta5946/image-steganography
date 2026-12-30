@@ -19,7 +19,7 @@ function svg(tag, attributes = {}, text = "") {
 }
 
 /**
- * Draws the chi-square curve of the image, and of the clean cover if known,
+ * Draws the chi-square curve of the image, and of the cover before hiding if known,
  * with a dashed line where the verdict sees the end of the hidden data and a legend above.
  * Without a curve, it draws only the empty axes and the full legend.
  */
@@ -53,7 +53,7 @@ function drawPlot(container, curve, coverCurve, endPortion) {
   if (curve) plot.append(line(curve, { stroke: "#26231f", "stroke-width": 2.5 }));
 
   const legend = [{ label: "This image", stroke: "#26231f", width: 2.5 }];
-  if (coverCurve || !curve) legend.push({ label: "Clean cover", stroke: "#7c7f6a", width: 2, dash: "5 4" });
+  if (coverCurve || !curve) legend.push({ label: "Before hiding", stroke: "#7c7f6a", width: 2, dash: "5 4" });
   let end = width - right;
   for (const item of legend.reverse()) {
     const textStart = end - item.label.length * 8.4;
