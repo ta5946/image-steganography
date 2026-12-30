@@ -57,7 +57,12 @@ export function initExtract(app) {
     if (result.status === "message" && result.type === TYPE_RANDOM) {
       show("Found · random data", "ok", `${formatBytes(result.bytes.length)} of random data. This is filler from the fill buttons, not a text message.`, true);
     } else if (result.status === "message" && result.type === TYPE_IMAGE) {
-      show("Found · image", "ok", "A hidden image. Images are not supported in this tab yet.", true);
+      const { width, height, pixels } = result.image;
+      show("Found · image", "ok", `A hidden image of ${formatNumber(width)} × ${formatNumber(height)} px, with 16 levels per color.`, true);
+      const canvas = document.createElement("canvas");
+      canvas.className = "hidden-image";
+      drawPixels(canvas, pixels, width, height);
+      output.prepend(canvas);
     } else if (result.status === "message") {
       const parts = ["Found"];
       if (result.encrypted) parts.push("decrypted");

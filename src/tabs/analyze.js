@@ -5,7 +5,7 @@
 
 import { loadImage, drawPixels, formatBytes } from "../image_io.js";
 import { lsbPlane, chiSquareCurve, chiSquareWindows, verdict, rsAnalysis, RS_SUSPICIOUS } from "../analysis.js";
-import { extract, capacityBytes, TYPE_RANDOM } from "../stego.js";
+import { extract, capacityBytes, TYPE_RANDOM, TYPE_IMAGE } from "../stego.js";
 import { formatNumber } from "./common.js";
 
 const SVG = "http://www.w3.org/2000/svg";
@@ -119,7 +119,9 @@ export function initAnalyze(app) {
     }
 
     const read = await extract(pixels);
-    if (read.status === "message" && read.type === TYPE_RANDOM) {
+    if (read.status === "message" && read.type === TYPE_IMAGE) {
+      $("analyze-read").textContent = "Yes, a hidden image";
+    } else if (read.status === "message" && read.type === TYPE_RANDOM) {
       $("analyze-read").textContent = "Yes, but it is random data";
     } else if (read.status === "message") {
       $("analyze-read").textContent = read.text ? `Yes: “${read.text.slice(0, 40)}${read.text.length > 40 ? "…" : ""}”` : "Yes";

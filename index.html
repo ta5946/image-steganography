@@ -61,17 +61,30 @@
 
         <div class="card step" id="step-message">
           <span class="label">Step 2</span>
-          <h2>Write message</h2>
-          <textarea id="hide-message" rows="3" placeholder="The cake is a lie." aria-label="Message"></textarea>
-          <textarea id="hide-decoy" rows="2" placeholder="Decoy that anyone can read, for example a shopping list" aria-label="Decoy message" hidden></textarea>
-          <div class="filler">
-            <span class="note">Or fill with random data</span>
-            <button class="small" data-fill="0.25">25%</button>
-            <button class="small" data-fill="0.5">50%</button>
-            <button class="small" data-fill="1">100%</button>
+          <h2>Choose what to hide</h2>
+          <div class="segmented" role="group" aria-label="What to hide">
+            <button data-mode="text" aria-pressed="true">Text</button><button data-mode="random" aria-pressed="false">Random data</button><button data-mode="image" aria-pressed="false">Image</button>
           </div>
-          <div class="options">
-            <label title="False steganography of Ogiela and Koptyra: a readable decoy in the lowest bits and the real, encrypted message in the second lowest bits"><input type="checkbox" id="hide-use-decoy"> Hide it behind a decoy message</label>
+          <div class="mode" data-for="text">
+            <textarea id="hide-message" rows="3" placeholder="The cake is a lie." aria-label="Message"></textarea>
+            <textarea id="hide-decoy" rows="2" placeholder="Decoy that anyone can read, for example a shopping list" aria-label="Decoy message" hidden></textarea>
+            <div class="options">
+              <label title="False steganography of Ogiela and Koptyra: a readable decoy in the lowest bits and the real, encrypted message in the second lowest bits"><input type="checkbox" id="hide-use-decoy"> Hide it behind a decoy message</label>
+            </div>
+          </div>
+          <div class="mode" data-for="random" hidden>
+            <p class="note">Random data looks like an encrypted message, which shows the chi-square attack best. Fill:</p>
+            <div class="row">
+              <button class="small" data-fill="0.25">25%</button>
+              <button class="small" data-fill="0.5">50%</button>
+              <button class="small" data-fill="1">100%</button>
+            </div>
+          </div>
+          <div class="mode" data-for="image" hidden>
+            <select id="hide-secret-sample" aria-label="Image to hide"><option value="">Pick an image to hide</option></select>
+            <label class="button small">Or upload one<input type="file" id="hide-secret-file" accept="image/png,image/jpeg" hidden></label>
+            <canvas id="hide-secret-preview" class="thumb" hidden></canvas>
+            <p class="note" id="hide-secret-info">Its top 4 bits replace the lowest 4 bits of the cover, so the cover gets visibly noisier.</p>
           </div>
         </div>
 
@@ -79,7 +92,7 @@
           <span class="label">Step 3</span>
           <h2>Password, optional</h2>
           <input type="password" id="hide-password" autocomplete="new-password" placeholder="No password">
-          <p class="note">Encrypts the message with AES first.</p>
+          <p class="note" id="hide-password-note">Encrypts the message with AES first.</p>
           <div class="options" id="hide-options">
             <label title="The password chooses where the bits go, which hides them from the chi-square attack"><input type="checkbox" id="hide-randomized" disabled> Scatter with the password</label>
             <label title="Changes values by ±1 instead of replacing their last bit, which also fools the chi-square attack"><input type="checkbox" id="hide-matching"> Change values by ±1 (LSB matching)</label>

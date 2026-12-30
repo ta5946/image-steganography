@@ -1,12 +1,12 @@
 /**
- * Hide tab: Alice chooses a cover image, writes a message or picks random filler,
+ * Hide tab: Alice chooses a cover image and what to hide (a text, random data or an image),
  * adds an optional password and hides it, then compares the cover with the stego image.
  */
 
 import { loadImage, savePng, drawPixels, formatBytes } from "../image_io.js";
 import {
-  hide, hideWithDecoy, decoyCapacity, capacityBytes, randomFiller, textToBytes, opaqueSlots, CapacityError,
-  HEADER_BYTES, TYPE_TEXT, TYPE_RANDOM,
+  hide, hideWithDecoy, hideImage, decoyCapacity, imageCapacity, capacityBytes, randomFiller,
+  textToBytes, opaqueSlots, CapacityError, HEADER_BYTES, TYPE_TEXT, TYPE_RANDOM,
 } from "../stego.js";
 import { OVERHEAD_BYTES } from "../crypto.js";
 import { mse, psnr, ssim } from "../analysis.js";
@@ -16,21 +16,26 @@ import { onImageDrop, formatNumber, formatPsnr } from "./common.js";
 export function initHide(app, samples) {
   const $ = (id) => document.getElementById(id);
   const message = $("hide-message");
+  const decoy = $("hide-decoy");
+  const useDecoy = $("hide-use-decoy");
   const password = $("hide-password");
+  const scatter = $("hide-randomized");
+  const matching = $("hide-matching");
   const button = $("hide-button");
   const status = $("hide-status");
   const fillButtons = [...document.querySelectorAll("[data-fill]")];
+  const modeButtons = [...document.querySelectorAll("[data-mode]")];
 
-  const decoy = $("hide-decoy");
-  const useDecoy = $("hide-use-decoy");
   let cover = null;
   let capacity = 0;
-  let realCapacity = 0;
+  let mode = "text";
   let filler = 0;
+  let secret = null;
   let downloadUrl = null;
 
   for (const sample of samples) {
     $("hide-sample").add(new Option(sample.label, sample.file));
+    $("hide-secret-sample").add(new Option(sample.label, sample.file));
   }
 
   /** Loads a new cover image, shrinking it once if it is very large. */
@@ -40,9 +45,8 @@ export function initHide(app, samples) {
       const opaque = opaqueSlots(image.pixels).length / 3;
       cover = { ...image, name };
       capacity = capacityBytes(image.pixels);
-      realCapacity = decoyCapacity(image.pixels);
       drawPixels($("hide-original"), image.pixels, image.width, image.height);
-      $("hide-stego").getContext("2d").clearRect(0, 0, 1e4, 1e4);
+      $("hide-stego").width = 0;
       const parts = [`${name}, ${formatNumber(image.width)} × ${formatNumber(image.height)} px`];
       if (image.resized) {
         parts.push(`resized from ${formatNumber(image.original.width)} × ${formatNumber(image.original.height)}`);
@@ -50,95 +54,139 @@ export function initHide(app, samples) {
       const skipped = image.width * image.height - opaque;
       if (skipped > 0) parts.push(`${formatNumber(skipped)} transparent pixels skipped`);
       $("hide-image-info").textContent = parts.join(", ");
-      resetResult();
-      update();
+      if (secret) await setSecret(secret.blob, secret.name);
     } catch {
       cover = null;
       $("hide-image-info").textContent = "This file could not be read as an image.";
-      update();
     }
+    resetResult();
+    update();
+  }
+
+  /** Loads the image to hide, shrunk so it fits into the cover with image in image. */
+  async function setSecret(blob, name) {
+    try {
+      const maxPixels = cover ? imageCapacity(cover.pixels) : Infinity;
+      const image = await loadImage(blob, { resize: true, maxPixels });
+      secret = { ...image, blob, name };
+      drawPixels($("hide-secret-preview"), image.pixels, image.width, image.height);
+      $("hide-secret-preview").hidden = false;
+      $("hide-secret-info").textContent = `${name}, ${formatNumber(image.width)} × ${formatNumber(image.height)} px`
+        + (image.width !== image.original.width ? ", shrunk to fit the cover" : "");
+    } catch {
+      secret = null;
+      $("hide-secret-info").textContent = "This file could not be read as an image.";
+    }
+    resetResult();
+    update();
   }
 
   /** Clears the metrics and the download after the inputs change. */
   function resetResult() {
-    $("hide-mse").textContent = "–";
-    $("hide-psnr").textContent = "–";
-    $("hide-ssim").textContent = "–";
+    for (const id of ["hide-mse", "hide-psnr", "hide-ssim"]) $(id).textContent = "–";
     $("hide-download").disabled = true;
     status.textContent = "";
   }
 
   /** Whether the real message hides behind a decoy, which needs both texts and a password. */
   function decoyMode() {
-    return useDecoy.checked;
+    return mode === "text" && useDecoy.checked;
   }
 
-  /** Checks the decoy mode inputs and returns a problem to show, or an empty string. */
-  function decoyProblem() {
-    if (!password.value) return "A decoy needs a password for the real message.";
-    if (!decoy.value) return "Write the decoy message too.";
-    if (HEADER_BYTES + textToBytes(message.value).length + OVERHEAD_BYTES > realCapacity) {
-      return `Too long: the real message can use ${formatBytes(realCapacity)}.`;
+  /** Checks whether the current payload can be hidden and returns a problem, or an empty string. */
+  function problem() {
+    if (!cover) return "Choose an image first.";
+    if (mode === "random" && !filler) return "Choose how much random data to hide.";
+    if (mode === "image" && !secret) return "Choose an image to hide.";
+    if (mode === "text" && !message.value) return `The image holds ${formatBytes(capacity)}.`;
+    if (decoyMode()) {
+      if (!password.value) return "A decoy needs a password for the real message.";
+      if (!decoy.value) return "Write the decoy message too.";
+      const room = decoyCapacity(cover.pixels);
+      if (HEADER_BYTES + textToBytes(message.value).length + OVERHEAD_BYTES > room) {
+        return `Too long: the real message can use ${formatBytes(room)}.`;
+      }
+      if (HEADER_BYTES + textToBytes(decoy.value).length > capacity) return "The decoy does not fit.";
     }
-    if (HEADER_BYTES + textToBytes(decoy.value).length > capacity) return "The decoy does not fit.";
+    if (mode === "text" && !decoyMode() && neededBytes() > capacity) {
+      return `Too long: needs ${formatBytes(neededBytes())}, the image holds ${formatBytes(capacity)}.`;
+    }
     return "";
   }
 
-  /** Bytes the current payload needs, header and encryption included. */
+  /** Bytes a text or random payload needs, header and encryption included. */
   function neededBytes() {
-    const body = filler ? Math.floor(capacity * filler) - HEADER_BYTES - (password.value ? OVERHEAD_BYTES : 0)
-      : textToBytes(message.value).length;
-    return HEADER_BYTES + Math.max(1, body) + (password.value ? OVERHEAD_BYTES : 0);
+    if (mode === "random") return Math.floor(capacity * filler);
+    return HEADER_BYTES + textToBytes(message.value).length + (password.value ? OVERHEAD_BYTES : 0);
   }
 
-  /** Updates the capacity line, the active step and the Hide button. */
-  function update() {
-    const scatter = $("hide-randomized");
-    scatter.disabled = !password.value;
-    if (!password.value) scatter.checked = false;
-    const hasPayload = filler > 0 || message.value.length > 0;
-    const capacityLine = $("hide-capacity");
-    capacityLine.classList.remove("error");
-    if (!cover) {
-      capacityLine.textContent = "Choose an image first.";
-    } else if (!hasPayload) {
-      capacityLine.textContent = `The image holds ${formatBytes(capacity)}.`;
-    } else if (decoyMode()) {
-      const problem = decoyProblem();
-      capacityLine.textContent = problem || `The real message goes into the second lowest bits, which hold ${formatBytes(realCapacity)}.`;
-      if (problem) capacityLine.classList.add("error");
-    } else {
-      const needed = neededBytes();
-      const share = (100 * needed) / capacity;
-      if (needed > capacity) {
-        capacityLine.textContent = `Too long: needs ${formatBytes(needed)}, the image holds ${formatBytes(capacity)}.`;
-        capacityLine.classList.add("error");
-      } else {
-        capacityLine.textContent = `Uses ${share < 1 ? share.toFixed(2) : share.toFixed(0)}% of the capacity, ${formatBytes(needed)} of ${formatBytes(capacity)}.`;
-      }
+  /** Describes how much of the cover a payload without problems uses. */
+  function usage() {
+    if (decoyMode()) {
+      return `The real message goes into the second lowest bits, which hold ${formatBytes(decoyCapacity(cover.pixels))}.`;
     }
-    button.disabled = !cover || !hasPayload || (decoyMode() ? decoyProblem() !== "" : neededBytes() > capacity);
-    for (const fill of fillButtons) fill.disabled = decoyMode();
-    $("hide-matching").disabled = decoyMode();
-    if (decoyMode()) { scatter.disabled = true; scatter.checked = false; $("hide-matching").checked = false; }
-    const active = !cover ? "step-image" : !hasPayload ? "step-message" : "step-hide";
+    if (mode === "image") {
+      const share = (100 * secret.width * secret.height) / (cover.width * cover.height);
+      return `Uses the lowest 4 bits of ${share.toFixed(0)}% of the pixels.`;
+    }
+    const share = (100 * neededBytes()) / capacity;
+    return `Uses ${share < 1 ? share.toFixed(2) : share.toFixed(0)}% of the capacity, ${formatBytes(neededBytes())} of ${formatBytes(capacity)}.`;
+  }
+
+  /** Updates the capacity line, the options, the active step and the Hide button. */
+  function update() {
+    const issue = problem();
+    const waiting = !cover || (mode === "text" && !message.value) || (mode === "random" && !filler) || (mode === "image" && !secret);
+    const line = $("hide-capacity");
+    line.textContent = issue || usage();
+    line.classList.toggle("error", Boolean(issue) && !waiting);
+    button.disabled = Boolean(issue);
+
+    const imageMode = mode === "image";
+    password.disabled = imageMode;
+    if (imageMode) password.value = "";
+    scatter.disabled = !password.value || decoyMode() || imageMode;
+    if (scatter.disabled) scatter.checked = false;
+    matching.disabled = decoyMode() || imageMode;
+    if (matching.disabled) matching.checked = false;
+    $("hide-password-note").textContent = imageMode
+      ? "Image in image works without a password."
+      : "Encrypts the message with AES first.";
+
+    const active = !cover ? "step-image" : waiting ? "step-message" : "step-hide";
     for (const step of document.querySelectorAll(".step")) step.classList.toggle("active", step.id === active);
   }
 
-  /** Chooses a share of random filler, or switches it off when clicked again. */
-  function setFiller(share) {
-    filler = filler === share ? 0 : share;
-    for (const fill of fillButtons) fill.setAttribute("aria-pressed", String(Number(fill.dataset.fill) === filler));
-    message.disabled = filler > 0;
-    message.placeholder = filler ? `Random data, ${filler * 100}% of the capacity` : "The cake is a lie.";
+  /** Switches between hiding a text, random data or an image. */
+  function setMode(next) {
+    mode = next;
+    for (const modeButton of modeButtons) modeButton.setAttribute("aria-pressed", String(modeButton.dataset.mode === mode));
+    for (const panel of document.querySelectorAll(".mode")) panel.hidden = panel.dataset.for !== mode;
+    button.textContent = { text: "Hide message", random: "Hide random data", image: "Hide image" }[mode];
     resetResult();
     update();
   }
 
-  /** Reads the options of the optional features, if the page shows them. */
-  function options() {
-    const checked = (id) => $(id)?.checked ?? false;
-    return { randomized: checked("hide-randomized"), matching: checked("hide-matching") };
+  /** Chooses a share of random filler. */
+  function setFiller(share) {
+    filler = share;
+    for (const fill of fillButtons) fill.setAttribute("aria-pressed", String(Number(fill.dataset.fill) === filler));
+    resetResult();
+    update();
+  }
+
+  /** Hides the payload of the current mode. */
+  async function hidePayload() {
+    if (mode === "image") return hideImage(cover.pixels, secret.pixels, secret.width, secret.height);
+    if (decoyMode()) {
+      return hideWithDecoy(cover.pixels, textToBytes(message.value), textToBytes(decoy.value), { password: password.value });
+    }
+    const encrypted = password.value !== "";
+    const payload = mode === "random" ? randomFiller(cover.pixels, filler, { encrypted }) : textToBytes(message.value);
+    return hide(cover.pixels, payload, {
+      type: mode === "random" ? TYPE_RANDOM : TYPE_TEXT,
+      password: password.value, randomized: scatter.checked, matching: matching.checked,
+    });
   }
 
   /** Hides the payload and shows the result. */
@@ -147,14 +195,7 @@ export function initHide(app, samples) {
     status.className = "status";
     status.textContent = "Hiding…";
     try {
-      const { randomized, matching } = options();
-      const encrypted = password.value !== "";
-      const payload = filler ? randomFiller(cover.pixels, filler, { encrypted }) : textToBytes(message.value);
-      const result = decoyMode()
-        ? await hideWithDecoy(cover.pixels, payload, textToBytes(decoy.value), { password: password.value })
-        : await hide(cover.pixels, payload, {
-          type: filler ? TYPE_RANDOM : TYPE_TEXT, password: password.value, randomized, matching,
-        });
+      const result = await hidePayload();
       const blob = await savePng(result.pixels, cover.width, cover.height);
       const error = mse(cover.pixels, result.pixels);
       drawPixels($("hide-stego"), result.pixels, cover.width, cover.height);
@@ -164,8 +205,11 @@ export function initHide(app, samples) {
       if (downloadUrl) URL.revokeObjectURL(downloadUrl);
       downloadUrl = URL.createObjectURL(blob);
       $("hide-download").disabled = false;
+      const notes = [
+        password.value && "encrypted", scatter.checked && "scattered", matching.checked && "with LSB matching",
+        decoyMode() && "behind a decoy", mode === "image" && "as an image",
+      ].filter(Boolean);
       status.className = "status ok";
-      const notes = [encrypted && "encrypted", randomized && "scattered", matching && "with LSB matching", decoyMode() && "behind a decoy"].filter(Boolean);
       status.textContent = `Hidden ${formatBytes(result.bytesWritten)}${notes.length ? `, ${notes.join(", ")}` : ""}.`;
       app.publishStego({
         blob, width: cover.width, height: cover.height,
@@ -179,27 +223,39 @@ export function initHide(app, samples) {
     }
   }
 
+  /** Loads a bundled demo image as a blob. */
+  async function fetchSample(file) {
+    const response = await fetch(`assets/images/${file}`);
+    return response.blob();
+  }
+
   onImageDrop($("hide-drop"), (file) => {
     $("hide-sample").value = "";
     setCover(file, file.name);
   });
   $("hide-sample").addEventListener("change", async (event) => {
-    const file = event.target.value;
-    if (!file) return;
-    const response = await fetch(`assets/images/${file}`);
-    setCover(await response.blob(), file);
+    if (event.target.value) setCover(await fetchSample(event.target.value), event.target.value);
   });
+  $("hide-secret-sample").addEventListener("change", async (event) => {
+    if (event.target.value) setSecret(await fetchSample(event.target.value), event.target.value);
+  });
+  $("hide-secret-file").addEventListener("change", (event) => {
+    const file = event.target.files[0];
+    event.target.value = "";
+    if (file) {
+      $("hide-secret-sample").value = "";
+      setSecret(file, file.name);
+    }
+  });
+  for (const modeButton of modeButtons) modeButton.addEventListener("click", () => setMode(modeButton.dataset.mode));
   for (const fill of fillButtons) fill.addEventListener("click", () => setFiller(Number(fill.dataset.fill)));
-  message.addEventListener("input", () => { resetResult(); update(); });
-  decoy.addEventListener("input", () => { resetResult(); update(); });
+  for (const input of [message, decoy, password]) input.addEventListener("input", () => { resetResult(); update(); });
   useDecoy.addEventListener("change", () => {
-    if (useDecoy.checked && filler) setFiller(filler);
     decoy.hidden = !useDecoy.checked;
     message.placeholder = useDecoy.checked ? "The real, secret message" : "The cake is a lie.";
     resetResult();
     update();
   });
-  password.addEventListener("input", () => { resetResult(); update(); });
   $("hide-options").addEventListener("change", () => { resetResult(); update(); });
   button.addEventListener("click", run);
   $("hide-download").addEventListener("click", () => {

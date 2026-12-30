@@ -258,6 +258,64 @@ export function decoyCapacity(pixels) {
   return Math.floor(opaqueSlots(pixels).length / 3 / 8);
 }
 
+/** Bits of each value of a hidden image that image in image keeps. */
+export const IMAGE_BITS = 4;
+/** Value positions that the header and the size of a hidden image take, one bit each. */
+const IMAGE_HEADER_SLOTS = (HEADER_BYTES + 4) * 8;
+
+/** Number of pixels of a hidden image that fit into a cover with image in image. */
+export function imageCapacity(pixels) {
+  return Math.max(0, Math.floor((opaqueSlots(pixels).length - IMAGE_HEADER_SLOTS) / 3));
+}
+
+/**
+ * Image in image, after the "Hiding an image inside another" reference: the top 4 bits of every
+ * red, green and blue value of the hidden image replace the lowest 4 bits of the cover values.
+ * The header and the width and height of the hidden image come first, one bit per value as usual.
+ * The cover shows visible noise, while the hidden image keeps 16 levels per color.
+ */
+export function hideImage(pixels, hidden, width, height) {
+  const slots = opaqueSlots(pixels);
+  const available = imageCapacity(pixels);
+  if (width * height > available) throw new CapacityError(width * height, available);
+  const out = new Uint8ClampedArray(pixels);
+  const size = new Uint8Array(4);
+  new DataView(size.buffer).setUint16(0, width);
+  new DataView(size.buffer).setUint16(2, height);
+  const head = new Uint8Array(HEADER_BYTES + 4);
+  head.set(buildHeader(makeFlags({ type: TYPE_IMAGE }), 4), 0);
+  head.set(size, HEADER_BYTES);
+  let changed = writeBits(out, slots, head);
+  const low = (1 << IMAGE_BITS) - 1;
+  for (let i = 0; i < width * height; i++) {
+    for (let c = 0; c < 3; c++) {
+      const index = slots[IMAGE_HEADER_SLOTS + i * 3 + c];
+      const value = (out[index] & ~low) | (hidden[i * 4 + c] >> (8 - IMAGE_BITS));
+      if (value !== out[index]) changed++;
+      out[index] = value;
+    }
+  }
+  return { pixels: out, bytesWritten: head.length + Math.ceil((width * height * 3 * IMAGE_BITS) / 8), changed };
+}
+
+/** Reads the hidden image of image in image, or returns null when its size does not fit. */
+function readHiddenImage(pixels, slots, size) {
+  const view = new DataView(size.buffer, size.byteOffset, 4);
+  const width = view.getUint16(0);
+  const height = view.getUint16(2);
+  if (!width || !height || IMAGE_HEADER_SLOTS + width * height * 3 > slots.length) return null;
+  const out = new Uint8ClampedArray(width * height * 4);
+  const low = (1 << IMAGE_BITS) - 1;
+  const middle = 1 << (7 - IMAGE_BITS);
+  for (let i = 0; i < width * height; i++) {
+    for (let c = 0; c < 3; c++) {
+      out[i * 4 + c] = ((pixels[slots[IMAGE_HEADER_SLOTS + i * 3 + c]] & low) << (8 - IMAGE_BITS)) | middle;
+    }
+    out[i * 4 + 3] = 255;
+  }
+  return { width, height, pixels: out };
+}
+
 /** Reads a header and payload from an order of positions, or returns null without a valid header. */
 function readFrom(pixels, order, capacity, plane = 0) {
   const header = parseHeader(readBytes(pixels, order.take(HEADER_BYTES * 8), HEADER_BYTES, { plane }));
@@ -269,7 +327,8 @@ function readFrom(pixels, order, capacity, plane = 0) {
  * Extracts a hidden payload.
  *
  * Returns an object whose status is one of:
- * - "message": found, with type, encrypted, randomized, bytes, text (for text payloads)
+ * - "message": found, with type, encrypted, randomized, bytes, text (for text payloads),
+ *   image (width, height and pixels, for image in image)
  *   and decoy (the decoy text, when the real message sat behind one),
  * - "no_message": no valid header,
  * - "needs_password": an encrypted message without a password,
@@ -308,6 +367,10 @@ export async function extract(pixels, { password = "", iterations } = {}) {
 
   const result = { status: "message", type: found.type, encrypted: found.encrypted, randomized, bytes };
   if (decoy !== null) result.decoy = decoy;
+  if (found.type === TYPE_IMAGE) {
+    result.image = found.encrypted || randomized ? null : readHiddenImage(pixels, slots, bytes);
+    if (!result.image) return { status: "no_message" };
+  }
   if (found.type === TYPE_TEXT) {
     result.text = bytesToText(bytes);
     if (result.text === null) return { status: "no_message" };

@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import {
   opaqueSlots, capacityBytes, messageCapacity, buildHeader, parseHeader, makeFlags,
   writeBits, readBytes, hide, extract, randomFiller, textToBytes, bytesToText,
-  ShuffledOrder, SequentialOrder, DecoyOrder, CapacityError, hideWithDecoy, decoyCapacity,
-  HEADER_BYTES, TYPE_TEXT, TYPE_RANDOM,
+  ShuffledOrder, SequentialOrder, DecoyOrder, CapacityError, hideWithDecoy, decoyCapacity, hideImage, imageCapacity,
+  HEADER_BYTES, TYPE_TEXT, TYPE_RANDOM, TYPE_IMAGE,
 } from "../src/stego.js";
 import { OVERHEAD_BYTES } from "../src/crypto.js";
 import { makeCover, fixedRandom, FAST } from "./helpers.js";
@@ -229,4 +229,36 @@ test("false steganography needs a password and room for the real message", async
   await assert.rejects(hideWithDecoy(cover, new Uint8Array(decoyCapacity(cover)), textToBytes("x"), {
     password: "dragon", iterations: FAST,
   }), CapacityError);
+});
+
+test("image in image: the hidden image comes back with its top 4 bits", async () => {
+  const cover = makeCover(60, 50);
+  const hidden = makeCover(20, 15, 9);
+  const { pixels } = hideImage(cover, hidden, 20, 15);
+  const result = await extract(pixels);
+  assert.equal(result.status, "message");
+  assert.equal(result.type, TYPE_IMAGE);
+  assert.equal(result.image.width, 20);
+  assert.equal(result.image.height, 15);
+  for (let i = 0; i < 20 * 15 * 4; i++) {
+    if (i % 4 === 3) assert.equal(result.image.pixels[i], 255);
+    else assert.equal(result.image.pixels[i] >> 4, hidden[i] >> 4);
+  }
+});
+
+test("image in image changes only the lowest 4 bits and keeps the rest of the cover", async () => {
+  const cover = makeCover(60, 50);
+  const { pixels } = hideImage(cover, makeCover(20, 15, 9), 20, 15);
+  const used = opaqueSlots(cover)[(HEADER_BYTES + 4) * 8 + 20 * 15 * 3 - 1];
+  for (let i = 0; i < cover.length; i++) {
+    assert.equal(pixels[i] >> 4, cover[i] >> 4);
+    if (i > used) assert.equal(pixels[i], cover[i]);
+  }
+});
+
+test("image in image refuses a hidden image larger than its capacity", () => {
+  const cover = makeCover(20, 20);
+  const fits = imageCapacity(cover);
+  assert.equal(fits, Math.floor((20 * 20 * 3 - 96) / 3));
+  assert.throws(() => hideImage(cover, new Uint8ClampedArray(21 * 20 * 4), 21, 20), CapacityError);
 });

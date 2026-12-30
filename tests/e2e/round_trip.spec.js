@@ -17,6 +17,12 @@ test("the browser keeps pixel values unchanged", async ({ page }) => {
   await expect(page.locator("#warning")).toBeHidden();
 });
 
+/** Switches to random data and picks a share of the capacity. */
+async function fill(page, share) {
+  await page.click("[data-mode='random']");
+  await page.click(`[data-fill='${share}']`);
+}
+
 /** Hides the message with an optional password and waits for the result. */
 async function hideMessage(page, sample, password = "") {
   await page.selectOption("#hide-sample", sample);
@@ -57,7 +63,7 @@ for (const sample of SAMPLES) {
 
   test(`Eve finds half the capacity of random data in ${sample} and where it ends`, async ({ page }) => {
     await page.selectOption("#hide-sample", sample);
-    await page.click("[data-fill='0.5']");
+    await fill(page, 0.5);
     await page.click("#hide-button");
     await expect(page.locator("#hide-status")).toContainText("Hidden", { timeout: 30_000 });
     await page.click("#tab-analyze");
@@ -99,7 +105,7 @@ test("randomized embedding survives the round trip, fools the chi-square attack 
   await page.selectOption("#hide-sample", "hubble_deep_field.jpg");
   await page.fill("#hide-password", "dragon");
   await page.check("#hide-randomized");
-  await page.click("[data-fill='0.5']");
+  await fill(page, 0.5);
   await page.click("#hide-button");
   await expect(page.locator("#hide-status")).toContainText("scattered", { timeout: 30_000 });
   await page.click("#tab-analyze");
@@ -108,7 +114,7 @@ test("randomized embedding survives the round trip, fools the chi-square attack 
   await expect(page.locator("#analyze-explanation")).toContainText("RS analysis estimates that");
   await expect(page.locator("#analyze-rs")).toHaveText(/^(4[0-9]|5[0-9])% of values$/);
   await page.click("#tab-hide");
-  await page.click("[data-fill='0.5']");
+  await page.click("[data-mode='text']");
   await page.fill("#hide-message", MESSAGE);
   await page.click("#hide-button");
   await expect(page.locator("#hide-status")).toContainText("scattered", { timeout: 30_000 });
@@ -122,7 +128,7 @@ test("randomized embedding survives the round trip, fools the chi-square attack 
 test("LSB matching survives the round trip and fools both attacks", async ({ page }) => {
   await page.selectOption("#hide-sample", "rocket.jpg");
   await page.check("#hide-matching");
-  await page.click("[data-fill='0.5']");
+  await fill(page, 0.5);
   await page.click("#hide-button");
   await expect(page.locator("#hide-status")).toContainText("LSB matching", { timeout: 30_000 });
   await page.click("#tab-analyze");
@@ -157,4 +163,29 @@ test("false steganography: Eve reads the decoy, Bob reads the real message", asy
   await expect(page.locator("#extract-message")).toHaveText("Shopping list: milk, eggs, bread.");
   expect(await extractWith(page, "dragon")).toBe("Found · decrypted · behind a decoy");
   await expect(page.locator("#extract-message")).toContainText(MESSAGE);
+});
+
+test("image in image: Bob sees the hidden image and Eve can see it too", async ({ page }) => {
+  await page.selectOption("#hide-sample", "rocket.jpg");
+  await expect(page.locator("#hide-image-info")).toContainText("rocket.jpg");
+  await page.click("[data-mode='image']");
+  await expect(page.locator("#hide-password")).toBeDisabled();
+  await expect(page.locator("#hide-button")).toBeDisabled();
+  await page.selectOption("#hide-secret-sample", "cameraman.png");
+  await expect(page.locator("#hide-secret-info")).toContainText("cameraman.png");
+  await expect(page.locator("#hide-secret-preview")).toBeVisible();
+  await page.click("#hide-button");
+  await expect(page.locator("#hide-status")).toContainText("as an image", { timeout: 30_000 });
+  await expect(page.locator("#hide-psnr")).toHaveText(/^[2-4]\d\.\d+ dB$/);
+
+  await page.click("#tab-extract");
+  await page.click("#extract-from-hide");
+  await page.click("#extract-button");
+  await expect(page.locator("#extract-badge")).toHaveText("Found · image", { timeout: 30_000 });
+  await expect(page.locator("#extract-message canvas.hidden-image")).toBeVisible();
+  await expect(page.locator("#extract-copy")).toBeDisabled();
+
+  await page.click("#tab-analyze");
+  await page.click("#analyze-from-hide");
+  await expect(page.locator("#analyze-read")).toHaveText("Yes, a hidden image", { timeout: 30_000 });
 });
