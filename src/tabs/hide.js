@@ -144,7 +144,6 @@ export function initHide(app, samples) {
 
     const imageMode = mode === "image";
     password.disabled = imageMode;
-    if (imageMode) password.value = "";
     scatter.disabled = !password.value || decoyMode() || imageMode;
     if (scatter.disabled) scatter.checked = false;
     matching.disabled = decoyMode() || imageMode;
@@ -206,11 +205,12 @@ export function initHide(app, samples) {
       downloadUrl = URL.createObjectURL(blob);
       $("hide-download").disabled = false;
       const notes = [
-        password.value && "encrypted", scatter.checked && "scattered", matching.checked && "with LSB matching",
+        password.value && mode !== "image" && "encrypted", scatter.checked && "scattered", matching.checked && "with LSB matching",
         decoyMode() && "behind a decoy", mode === "image" && "as an image",
       ].filter(Boolean);
       status.className = "status ok";
       status.textContent = `Hidden ${formatBytes(result.bytesWritten)}${notes.length ? `, ${notes.join(", ")}` : ""}.`;
+      if (matchMedia("(max-width: 760px)").matches) $("hide-stego").scrollIntoView({ behavior: "smooth", block: "center" });
       app.publishStego({
         blob, width: cover.width, height: cover.height,
         pixels: result.pixels, coverPixels: cover.pixels, sizeText: formatBytes(blob.size),
