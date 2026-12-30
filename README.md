@@ -2,6 +2,8 @@
 
 A small web demo of **image steganography**, the practice of hiding a message inside an image so that nobody notices it is there. We are building it for the Cryptography and Security course (academic year 2026/27, topic 9) as a program implementation by a group of two, with evaluation due in mid-January 2027.
 
+**Why hide a message in an image?** Encryption hides what a message says, but a stream of ciphertext still shows that a secret is being sent. Steganography hides that there is a message at all, which is why the two are often combined, as the [survey of Cheddad et al.](https://doi.org/10.1016/j.sigpro.2009.08.010) describes. Images make good covers, because people share them in huge numbers and their natural noise hides small changes to the pixel values.
+
 The demo hides a short, optionally encrypted message in an image, extracts it again, shows that the change is invisible to the human eye, and then detects it with a statistical attack.
 
 **Status:** the demo runs at [ta5946.github.io/image-steganography](https://ta5946.github.io/image-steganography/) with all core and optional features: randomized embedding, LSB matching, the false steganography of Ogiela and Koptyra, image in image, RS analysis and SSIM.
