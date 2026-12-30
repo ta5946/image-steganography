@@ -214,7 +214,7 @@ main { flex: 1; padding: var(--gap) var(--page); }
 .options label { display: flex; gap: 8px; align-items: center; cursor: pointer; }
 .options label:has(input:disabled) { opacity: 0.45; cursor: not-allowed; }
 .options input { accent-color: var(--text); margin: 0; }
-.options.inline { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.options.inline { grid-template-columns: 1fr 1fr; gap: 6px 12px; }
 
 .drop {
   position: relative;
@@ -236,7 +236,10 @@ main { flex: 1; padding: var(--gap) var(--page); }
 
 .result { display: grid; grid-template-columns: 1fr 1fr 280px; gap: var(--gap); }
 .result figure { margin: 0; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-.result figcaption { font-weight: 500; font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; }
+.result figcaption { font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+@media (min-width: 1101px) {
+  .result figure { margin-top: 27px; }
+}
 .metrics { display: flex; flex-direction: column; gap: 10px; }
 .metric .value { display: block; font: 500 26px/1.2 var(--mono); }
 .metric .note { margin-top: 2px; }
