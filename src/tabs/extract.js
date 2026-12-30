@@ -55,7 +55,11 @@ export function initExtract(app) {
     const password = $("extract-password").value;
     const result = await extract(image.pixels, { password });
     if (result.status === "message" && result.type === TYPE_RANDOM) {
-      show("Found · random data", "ok", `${formatBytes(result.bytes.length)} of random data. This is filler from the fill buttons, not a text message.`, true);
+      show("Found · random data", "ok", `${formatBytes(result.bytes.length)} of random data, starting with the bytes above in hex. This is filler from the fill buttons, not a text message.`, true);
+      const preview = document.createElement("p");
+      preview.className = "bytes";
+      preview.textContent = `${[...result.bytes.slice(0, 24)].map((byte) => byte.toString(16).padStart(2, "0")).join(" ")} …`;
+      output.prepend(preview);
     } else if (result.status === "message" && result.type === TYPE_IMAGE) {
       const { width, height, pixels } = result.image;
       show("Found · image", "ok", `A hidden image of ${formatNumber(width)} × ${formatNumber(height)} px, with 16 levels per color.`, true);

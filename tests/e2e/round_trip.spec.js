@@ -137,6 +137,7 @@ test("LSB matching survives the round trip and fools both attacks", async ({ pag
   await page.click("#tab-extract");
   await page.click("#extract-from-hide");
   expect(await extractWith(page, "")).toBe("Found · random data");
+  await expect(page.locator("#extract-message .bytes")).toHaveText(/^([0-9a-f]{2} ){24}…$/);
 });
 
 test("scattering needs a password", async ({ page }) => {
@@ -188,4 +189,16 @@ test("image in image: Bob sees the hidden image and Eve can see it too", async (
   await page.click("#tab-analyze");
   await page.click("#analyze-from-hide");
   await expect(page.locator("#analyze-read")).toHaveText("Yes, a hidden image", { timeout: 30_000 });
+});
+
+test("Eve finds where three quarters of the capacity of random data end", async ({ page }) => {
+  await page.selectOption("#hide-sample", "hats.png");
+  await expect(page.locator("#hide-image-info")).toContainText("hats.png");
+  await fill(page, 0.75);
+  await page.click("#hide-button");
+  await expect(page.locator("#hide-status")).toContainText("Hidden", { timeout: 30_000 });
+  await page.click("#tab-analyze");
+  await page.click("#analyze-from-hide");
+  await expect(page.locator("#analyze-headline")).toHaveText("Hidden data found", { timeout: 30_000 });
+  await expect(page.locator("#analyze-explanation")).toContainText(/first (7[0-9]|80)%/);
 });
