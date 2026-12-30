@@ -67,7 +67,7 @@
             <button data-mode="text" aria-pressed="true">Text</button><button data-mode="random" aria-pressed="false">Random data</button><button data-mode="image" aria-pressed="false">Image</button>
           </div>
           <div class="mode" data-for="text">
-            <textarea id="hide-message" rows="5" placeholder="The cake is a lie." aria-label="Message"></textarea>
+            <textarea id="hide-message" rows="3" placeholder="The cake is a lie." aria-label="Message"></textarea>
             <textarea id="hide-decoy" rows="2" placeholder="Decoy that anyone can read, for example a shopping list" aria-label="Decoy message" hidden></textarea>
             <div class="options">
               <label title="False steganography of Ogiela and Koptyra: a readable decoy in the lowest bits and the real, encrypted message in the second lowest bits"><input type="checkbox" id="hide-use-decoy"> Hide it behind a decoy message</label>
@@ -121,12 +121,12 @@
 
       <div class="card result">
         <figure>
-          <figcaption>Before</figcaption>
           <canvas id="hide-original" class="preview"></canvas>
+          <figcaption>Before</figcaption>
         </figure>
         <figure>
-          <figcaption>After</figcaption>
           <canvas id="hide-stego" class="preview"></canvas>
+          <figcaption>After</figcaption>
         </figure>
         <div class="metrics">
           <h2>Can you tell?</h2>
